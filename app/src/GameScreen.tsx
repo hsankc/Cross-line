@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { currentMultipliers, impliedProbabilities, quote } from '../../client/src/index';
 import { beep, buzz, setSound, useSound } from './sound';
 import { fill, gameText } from './gameText';
 import { usePrefs } from './prefs';
@@ -51,7 +52,8 @@ export interface GameScreenProps {
 
 const STAKES = [0.01, 0.05, 0.1, 0.5];
 const short = (a: string) => (a.length > 10 ? `${a.slice(0, 4)}…${a.slice(-4)}` : a);
-const sol = (n: number) => (n >= 100 ? n.toFixed(0) : n >= 1 ? n.toFixed(2) : n.toFixed(3)).replace(/\.?0+$/, '') || '0';
+const sol = (n: number) => n >= 100 ? n.toFixed(0) : n.toFixed(n >= 1 ? 2 : 3).replace(/\.?0+$/, '');
+const lamports = (n: number) => BigInt(Math.round(n * 1e9));
 
 function useNow(ms = 200) {
   const [now, setNow] = useState(() => Date.now() / 1000);
@@ -60,14 +62,6 @@ function useNow(ms = 200) {
     return () => window.clearInterval(id);
   }, [ms]);
   return now;
-}
-
-/** Pari-mutuel multiplier for 1 SOL on `o` if `extra` SOL joined it. */
-function multiplier(pools: Record<Outcome, number>, o: Outcome, feeBps: number, extra = 0) {
-  const pool = pools[o] + extra;
-  if (pool <= 0) return undefined;
-  const total = pools.under + pools.range + pools.over + extra;
-  return (total * (1 - feeBps / 10_000)) / pool;
 }
 
 function Ring({ now, endsAt, startedAt, label }: { now: number; endsAt?: number; startedAt?: number; label: string }) {
@@ -111,7 +105,12 @@ export function GameScreen(p: GameScreenProps) {
   const rule = (o: Outcome) =>
     o === 'under' ? fill(g.underRule, { n: round.lo - 1 }) : o === 'over' ? fill(g.overRule, { n: round.hi + 1 }) : fill(g.rangeRule, { lo: round.lo, hi: round.hi });
   const total = round.pools.under + round.pools.range + round.pools.over;
-  const potential = pick ? (multiplier(round.pools, pick, p.feeBps, stake) ?? 0) * stake : 0;
+  const pools = { under: lamports(round.pools.under), range: lamports(round.pools.range), over: lamports(round.pools.over) };
+  const probabilities = impliedProbabilities(pools);
+  const multipliers = currentMultipliers(pools, p.feeBps);
+  const percent = new Intl.NumberFormat(lang, { style: 'percent' });
+  const validStake = Number.isFinite(stake * 1e9) && stake >= 0.001;
+  const potential = pick && validStake ? Number(quote(pools, pick, lamports(stake), p.feeBps).payout) / 1e9 : undefined;
   const open = round.phase === 'betting' && p.canBet && !p.busy;
   const avg = p.history.length ? p.history.reduce((a, b) => a + b, 0) / p.history.length : undefined;
   const status = round.phase === 'betting' ? g.betting : round.phase === 'counting' ? g.counting : round.phase === 'result' ? g.result : g.waiting;
@@ -187,16 +186,22 @@ export function GameScreen(p: GameScreenProps) {
 
         <div className="gs-panel">
           <p className="gs-status">{status}</p>
+          {probabilities && <div className="gs-odds-bar" aria-hidden="true">
+            {OUTCOMES.map(o => <span key={o} className={`gs-${o}`} style={{ flexGrow: probabilities[o] }} />)}
+          </div>}
           <div className="gs-cards" role="radiogroup" aria-label={g.pick}>
             {OUTCOMES.map((o) => {
-              const m = multiplier(round.pools, o, p.feeBps);
+              const m = multipliers[o];
               return (
                 <button key={o} type="button" role="radio" aria-checked={pick === o} disabled={!open}
                   className={`gs-card gs-${o}${pick === o ? ' on' : ''}`} onClick={() => setPick(o)}>
                   <span className="gs-card-icon" aria-hidden="true">{o === 'under' ? '▼' : o === 'over' ? '▲' : '◆'}</span>
                   <b>{label(o)}</b>
                   <small>{rule(o)}</small>
-                  <em>{m ? `${m.toFixed(2)}×` : g.noStakes}</em>
+                  <span className="gs-card-odds">
+                    {probabilities && <strong>{percent.format(probabilities[o])}</strong>}
+                    <em>{m !== undefined ? `${m.toFixed(2)}×` : g.noStakes}</em>
+                  </span>
                 </button>
               );
             })}
@@ -216,11 +221,14 @@ export function GameScreen(p: GameScreenProps) {
               ))}
             </div>
           </div>
-          <button type="button" className="gs-bet" disabled={!open || !pick || stake < 0.001}
+          <button type="button" className="gs-bet" disabled={!open || !pick || !validStake}
             onClick={() => pick && p.onBet(pick, stake)}>
             <span>{p.betLabel ?? (pick ? fill(g.bet, { outcome: label(pick) }) : g.pick)}</span>
-            {pick && open && <small>{g.potential} ≈ {sol(potential)} SOL</small>}
           </button>
+          <div className="gs-bet-details">
+            {open && potential !== undefined && <p>{g.potential} ≈ {sol(potential)} SOL</p>}
+            <p>{g.priceProtection}</p>
+          </div>
         </div>
 
         <aside className="gs-stats" aria-label={g.stats}>

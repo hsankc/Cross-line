@@ -7,7 +7,7 @@ import useSWR from 'swr';
 import { getBase64Encoder, isAddress, type Address } from '@solana/kit';
 import { useConnectedWallet } from '@solana/kit-plugin-wallet/react';
 import {
-  getBetDecoder, getBetSize, getPlaceBetInstructionAsync, RoundStatus, Side, type Bet, type Round,
+  getBetDecoder, getBetSize, getPlaceBetInstructionAsync, quote, RoundStatus, Side, type Bet, type Round,
 } from '../../client/src/index';
 import { fill, gameText } from './gameText';
 import { expectedPayout, formatSol } from './round';
@@ -54,9 +54,9 @@ function useRoundBets(round: Address | undefined) {
 /** Display-only live count of the open round from the oracle's SSE feed. */
 // The oracle publishes its tunnel URL to the evidence branch; the URL changes
 // when the tunnel reconnects, so on error we re-read it and reconnect.
-const ENDPOINT = 'https://raw.githubusercontent.com/hsankc/traffic-bet/evidence/live/endpoint.json';
+const ENDPOINT = 'https://raw.githubusercontent.com/hsankc/Cross-line/evidence/live/endpoint.json';
 // The contents API is not CDN-cached (raw is cached ~5 min); 60 requests/h per viewer IP, so retries are spaced.
-const API_ENDPOINT = 'https://api.github.com/repos/hsankc/traffic-bet/contents/live/endpoint.json?ref=evidence';
+const API_ENDPOINT = 'https://api.github.com/repos/hsankc/Cross-line/contents/live/endpoint.json?ref=evidence';
 const SSE_HOST = /^https:\/\/[a-z0-9-]+\.(trycloudflare\.com|lhr\.life|app\.lhr\.life)\//;
 function useLiveCount(roundId: string | undefined) {
   const [count, setCount] = useState<number>();
@@ -232,7 +232,10 @@ export function LiveGame() {
     if (!current || !owner) return;
     const lamports = BigInt(Math.round(amountSol * 1e9));
     await tx.submit(async () => {
-      const ix = await getPlaceBetInstructionAsync({ bettor: walletClient.identity, round: current.address, side: SIDE_OF[outcome], amount: lamports });
+      // Price protection: rejected on chain if other bets push the payout more than 10% below this quote.
+      const pools = { under: current.data.poolUnder, range: current.data.poolRange, over: current.data.poolOver };
+      const { minPayout } = quote(pools, outcome, lamports, data?.config?.feeBps ?? 0);
+      const ix = await getPlaceBetInstructionAsync({ bettor: walletClient.identity, round: current.address, side: SIDE_OF[outcome], amount: lamports, minPayout });
       const sent = await walletClient.sendTransaction([ix]);
       return sent.context.signature;
     });

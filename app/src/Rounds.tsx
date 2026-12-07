@@ -104,7 +104,7 @@ function ProofDetails({ round, address }: { round: Round; address: string }) {
     [t('proof.deadline'), time(round.settleDeadline)], [t('proof.settled'), time(round.settledAt)],
     [t('proof.pool', { side: t('side.Under') }), `${formatSol(round.poolUnder)} SOL`], [t('proof.pool', { side: t('side.Over') }), `${formatSol(round.poolOver)} SOL`],
     [t('proof.bettors'), round.bettors], [t('slip.fee'), `${formatSol(round.fee)} SOL`],
-    [t('proof.feeCollected'), round.feeCollected ? t('proof.yes') : t('proof.no')], [t('proof.winner'), winner],
+    [t('proof.winner'), winner],
     [t('proof.settledCount'), round.settledAt ? round.count : '—'],
     ...(liveCam && source?.lastModified ? [
       [t('proof.clipTime'), source.lastModifiedIso ?? time(BigInt(source.lastModified))],

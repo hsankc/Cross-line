@@ -53,7 +53,7 @@ export interface CameraStats {
 
 /** Public archive written by the oracle: clips, evidence and per-camera stats. */
 export const EVIDENCE_BASE = import.meta.env.VITE_EVIDENCE_BASE
-  ?? 'https://raw.githubusercontent.com/hsankc/traffic-bet/evidence/';
+  ?? 'https://raw.githubusercontent.com/hsankc/Cross-line/evidence/';
 const archivePath = (cam: LiveCamera, name: string) => `${EVIDENCE_BASE}live/${cam.id}/${name}`;
 export const tflImageUrl = (cam: LiveCamera) => cam.videoUrl.replace(/.mp4$/, '.jpg');
 

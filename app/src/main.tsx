@@ -15,6 +15,7 @@ import { DemoReplay } from './DemoReplay';
 import { Wordmark } from './Logo';
 import { PrefControls, PrefsProvider, useT } from './prefs';
 import { Proof, Rounds } from './Rounds';
+import { Stats } from './Stats';
 import { walletClient } from './wallet-client';
 import { Wallet } from './Wallet';
 import { HowTech } from './HowTech';
@@ -49,6 +50,7 @@ const nav: [string, MessageKey, MessageKey, string][] = [
   ['/bets', 'nav.bets', 'nav.short.bets', 'M4 5h16v14H4zM4 10h16M9 15h6'],
   ['/leaderboard', 'nav.leaderboard', 'nav.short.leaderboard', 'M7 21h10M12 17v4M6 4h12v5a6 6 0 0 1-12 0zM6 6H3a3 3 0 0 0 3 4M18 6h3a3 3 0 0 1-3 4'],
   ['/host', 'nav.host', 'nav.short.host', 'M12 3v18M3 12h18'],
+  ['/stats', 'nav.data', 'nav.data', 'M4 4v16h16M8 15l4-4 3 2 5-6'],
   ['/how', 'nav.how', 'nav.short.how', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5v.5'],
 ];
 
@@ -88,6 +90,7 @@ function Shell() {
           <Route path="/host" element={<Host />} />
           <Route path="/bets" element={<Bets />} />
           <Route path="/leaderboard" element={<Leaderboard />} />
+          <Route path="/stats" element={<Stats />} />
           <Route path="/rounds" element={<Rounds />} />
           <Route path="/rounds/:id" element={<Proof />} />
           <Route path="/how" element={<How />} />
@@ -101,7 +104,7 @@ function Shell() {
             <p className="muted small">{t('footer.disclaimer')}</p>
           </div>
           <div className="footer-links">
-            <a href="https://github.com/hsankc/traffic-bet" target="_blank" rel="noreferrer">{t('footer.source')}</a>
+            <a href="https://github.com/hsankc/Cross-line" target="_blank" rel="noreferrer">{t('footer.source')}</a>
             <a href={explorerLink('address', programAddress)} target="_blank" rel="noreferrer">{t('footer.program')}</a>
             <span className="muted">{cluster}</span>
           </div>

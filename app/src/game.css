@@ -52,6 +52,10 @@
 
 .gs-panel { display: grid; gap: 14px; padding: 16px; }
 .gs-status { text-align: center; color: var(--accent-text); font-size: .75rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.gs-odds-bar { display: flex; height: 5px; flex-shrink: 0; overflow: hidden; border-radius: 999px; margin-bottom: -7px; }
+.gs-odds-bar .gs-under { background: var(--gs-under); }
+.gs-odds-bar .gs-range { background: var(--gs-range); }
+.gs-odds-bar .gs-over { background: var(--gs-over); }
 .gs-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .gs-card { display: grid; justify-items: center; gap: 2px; min-width: 0; padding: 12px 6px; border: 1.5px solid var(--border-strong); border-radius: 14px; background: var(--surface); color: var(--ink); transition: transform .12s ease, border-color .15s, background-color .15s; }
 .gs-card:not(:disabled):hover { transform: translateY(-2px); }
@@ -62,7 +66,8 @@
 .gs-card.gs-over .gs-card-icon { background: var(--gs-over); }
 .gs-card b { font-size: 1rem; font-weight: 800; letter-spacing: .02em; }
 .gs-card small { color: var(--muted); font-size: .75rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.gs-card em { margin-top: 2px; padding: 2px 10px; border-radius: 999px; background: var(--surface-2); font-style: normal; font-size: .8125rem; font-weight: 800; }
+.gs-card-odds { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 6px; max-width: 100%; margin-top: 2px; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.gs-card-odds em { padding: 2px 6px; border-radius: 999px; background: var(--surface-2); font-style: normal; font-weight: 800; }
 .gs-card.on.gs-under { border-color: var(--gs-under); background: var(--under-bg); }
 .gs-card.on.gs-range { border-color: var(--gs-range); background: color-mix(in srgb, var(--gs-range) 14%, var(--surface)); }
 .gs-card.on.gs-over { border-color: var(--gs-over); background: var(--over-bg); }
@@ -75,7 +80,8 @@
 .gs-chips button.on { border-color: var(--btn-bg); background: var(--btn-bg); color: var(--btn-ink); }
 .gs-stake-row button:disabled, .gs-chips button:disabled, .gs-stake-row input:disabled { opacity: .55; }
 .gs-bet { display: grid; justify-items: center; gap: 2px; min-height: 56px; padding: 8px 16px; border: 0; border-radius: 14px; background: var(--accent); color: #0a0a0b; font-size: 1.0625rem; font-weight: 850; letter-spacing: .02em; transition: filter .15s, transform .12s; }
-.gs-bet small { font-size: .75rem; font-weight: 700; opacity: .8; }
+.gs-bet-details { display: grid; gap: 4px; margin-top: -7px; color: var(--muted); font-size: .75rem; text-align: center; }
+.gs-bet-details p:first-child:not(:only-child) { color: var(--ink); font-weight: 700; }
 .gs-bet:not(:disabled):hover { filter: brightness(1.06); transform: translateY(-1px); }
 .gs-bet:disabled { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
 

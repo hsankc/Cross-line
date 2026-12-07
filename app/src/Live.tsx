@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useConnectedWallet } from '@solana/kit-plugin-wallet/react';
 import { isAddress, type Address } from '@solana/kit';
 import { Link, useSearchParams } from 'react-router-dom';
-import { bytesToHex, getPlaceBetInstructionAsync, RoundStatus, Side, type Round } from '../../client/src/index';
+import { bytesToHex, getPlaceBetInstructionAsync, quote, RoundStatus, Side, type Round } from '../../client/src/index';
 import { LIVE_WINDOW_SECS, liveWindowStart, trafficStreams } from '../../client/src/live-video';
 import { clipTitle, FairPlayNotice } from './Cameras';
 import { useExistingBet, useRounds } from './chain';
@@ -51,7 +51,9 @@ function BetPanel({ round, address, betting, feeBps, refresh }: {
     if (!canSend || amount === undefined || nowSeconds() >= Number(round.betsCloseAt)
       || walletClient.wallet.getState().connected?.account.address !== owner) return;
     const signature = await tx.submit(async () => {
-      const instruction = await getPlaceBetInstructionAsync({ bettor: walletClient.identity, round: address, side, amount });
+      const pools = { under: round.poolUnder, range: round.poolRange, over: round.poolOver };
+      const { minPayout } = quote(pools, side === Side.Under ? 'under' : side === Side.Range ? 'range' : 'over', amount, feeBps);
+      const instruction = await getPlaceBetInstructionAsync({ bettor: walletClient.identity, round: address, side, amount, minPayout });
       if (walletClient.wallet.getState().connected?.account.address !== owner) throw new LocalizedError('slip.walletChanged');
       if (nowSeconds() >= Number(round.betsCloseAt)) throw new LocalizedError('slip.betsClosed');
       const sent = await walletClient.sendTransaction([instruction]);
