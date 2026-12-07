@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import useSWR from 'swr';
 import { preview } from './config';
@@ -11,6 +12,9 @@ import {
 } from './statsData';
 
 const historyUrl = `${EVIDENCE_BASE}market/history.json`;
+/** Dev3pack rounds of the previous program, read back from devnet by oracle/src/import-dev3pack.ts. */
+const archiveUrl = `${import.meta.env.BASE_URL}data/dev3pack-rounds.json`;
+type Source = 'live' | 'archive';
 const demoHistory = mockMarketHistory();
 const sideKeys = { under: 'side.Under', range: 'side.Range', over: 'side.Over' } as const;
 const ticks = [0, 0.25, 0.5, 0.75, 1];
@@ -74,7 +78,7 @@ function TableHead({ columns }: { columns: readonly MessageKey[] }) {
   return <thead><tr>{columns.map(column => <th scope="col" key={column}>{t(column)}</th>)}</tr></thead>;
 }
 
-function MarketReport({ rounds }: Pick<MarketHistory, 'rounds'>) {
+function MarketReport({ rounds, archive = false }: Pick<MarketHistory, 'rounds'> & { archive?: boolean }) {
   const t = useT();
   const { lang } = usePrefs();
   const summary = summarizeHistory(rounds);
@@ -154,7 +158,7 @@ function MarketReport({ rounds }: Pick<MarketHistory, 'rounds'>) {
                 const probability = winningProbability(round);
                 return (
                   <tr key={round.id}>
-                    <th scope="row"><Link className="text-link" to={`/rounds/${round.id}`}>#{round.id}</Link></th>
+                    <th scope="row">{archive ? `#${round.id}` : <Link className="text-link" to={`/rounds/${round.id}`}>#{round.id}</Link>}</th>
                     <td>{round.cam}</td>
                     <td>{round.lo}–{round.hi}</td>
                     <td>{round.count === null ? dash : whole.format(round.count)}</td>
@@ -175,12 +179,39 @@ function MarketReport({ rounds }: Pick<MarketHistory, 'rounds'>) {
   );
 }
 
+/** Findings from the Dev3pack archive; the numbers come from the data, the model figures from agent/backtest.ts. */
+function Findings({ rounds }: Pick<MarketHistory, 'rounds'>) {
+  const t = useT();
+  const { lang } = usePrefs();
+  const percentage = new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 });
+  const counts = rounds.flatMap(round => (round.count === null ? [] : [round.count])).sort((a, b) => a - b);
+  const summary = summarizeHistory(rounds);
+  if (!counts.length) return null;
+  const median = counts[Math.floor(counts.length / 2)];
+  const zeros = counts.filter(count => count === 0).length / counts.length;
+  return (
+    <section className="panel stats-section stats-findings">
+      <h2>{t('market.findings')}</h2>
+      <p>{t('market.finding1', { under: percentage.format(summary.shares.under), median, zeros: percentage.format(zeros) })}</p>
+      <p>{t('market.finding2', { roi: '+77%', bets: 447 })}</p>
+      <p className="muted small">{t('market.finding3')}</p>
+      <p className="muted small"><code>{t('market.backtest')}</code></p>
+    </section>
+  );
+}
+
 export function Stats() {
   const t = useT();
   const [params] = useSearchParams();
   const mock = preview || params.get('mock') === '1';
-  const { data, error, isLoading } = useSWR(mock ? null : historyUrl, fetchHistory);
-  const history = mock ? demoHistory : data;
+  const live = useSWR(mock ? null : historyUrl, fetchHistory);
+  const archive = useSWR(mock ? null : archiveUrl, fetchHistory);
+  const [picked, setPicked] = useState<Source>();
+  // Until the new program has a few rounds, open on the archive.
+  const source: Source = picked ?? ((live.data?.rounds.length ?? 0) >= 20 || mock ? 'live' : 'archive');
+  const { data, error, isLoading } = source === 'live' ? live : archive;
+  const history = mock && source === 'live' ? demoHistory : data;
+  const url = source === 'live' ? historyUrl : archiveUrl;
 
   return (
     <div className="stats-page">
@@ -190,10 +221,20 @@ export function Stats() {
           <h1>{t('market.title')}</h1>
           <p className="muted">{t('market.intro')}</p>
         </div>
-        <a className="text-link stats-download" href={historyUrl} target="_blank" rel="noreferrer">{t('market.download')}</a>
+        <a className="text-link stats-download" href={url} target="_blank" rel="noreferrer">{t('market.download')}</a>
       </header>
-      {mock && <p className="muted small stats-preview">{t('market.preview')}</p>}
-      {history?.rounds.length ? <MarketReport rounds={history.rounds} /> : (
+      <div className="stats-source" role="group" aria-label={t('market.source')}>
+        {(['live', 'archive'] as const).map(option => (
+          <button key={option} type="button" aria-pressed={source === option} className={source === option ? 'on' : ''}
+            onClick={() => setPicked(option)}>
+            {t(option === 'live' ? 'market.sourceLive' : 'market.sourceArchive')}
+          </button>
+        ))}
+      </div>
+      {source === 'archive' && <p className="muted small stats-preview">{t('market.archiveNote')}</p>}
+      {mock && source === 'live' && <p className="muted small stats-preview">{t('market.preview')}</p>}
+      {source === 'archive' && history?.rounds.length ? <Findings rounds={history.rounds} /> : null}
+      {history?.rounds.length ? <MarketReport rounds={history.rounds} archive={source === 'archive'} /> : (
         <p className="panel empty muted" role={error ? 'alert' : 'status'}>
           {error ? t('market.error') : isLoading ? t('market.loading') : t('market.empty')}
         </p>

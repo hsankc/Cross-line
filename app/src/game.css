@@ -82,6 +82,9 @@
 .gs-bet { display: grid; justify-items: center; gap: 2px; min-height: 56px; padding: 8px 16px; border: 0; border-radius: 14px; background: var(--accent); color: #0a0a0b; font-size: 1.0625rem; font-weight: 850; letter-spacing: .02em; transition: filter .15s, transform .12s; }
 .gs-bet-details { display: grid; gap: 4px; margin-top: -7px; color: var(--muted); font-size: .75rem; text-align: center; }
 .gs-bet-details p:first-child:not(:only-child) { color: var(--ink); font-weight: 700; }
+.gs-blink { display: grid; gap: 7px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: .75rem; }
+.gs-blink-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.gs-blink-actions .secondary { display: inline-flex; align-items: center; min-height: 36px; padding: 5px 10px; color: var(--ink-2); text-decoration: none; }
 .gs-bet:not(:disabled):hover { filter: brightness(1.06); transform: translateY(-1px); }
 .gs-bet:disabled { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
 

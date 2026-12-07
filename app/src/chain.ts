@@ -1,18 +1,27 @@
-import { fetchEncodedAccounts, getBase64Decoder, getBase64Encoder, type Address, type Base64EncodedBytes } from '@solana/kit';
+import { address, assertAccountExists, fetchEncodedAccount, fetchEncodedAccounts, getBase64Decoder, getBase64Encoder, getI64Decoder, type Address, type Base64EncodedBytes } from '@solana/kit';
 import useSWR from 'swr';
 import {
-  bytesToHex, decodeRound, fetchAllMaybeRound, fetchMaybeBet, fetchMaybeCamera, fetchMaybeConfig, fetchMaybeRound,
+  bytesToHex, CROSSLINE_PROGRAM_ADDRESS, decodeRound, fetchAllMaybeRound, fetchMaybeBet, fetchMaybeCamera, fetchMaybeConfig, fetchMaybeRound,
+  getAllowanceDecoder, getAllowanceDiscriminatorBytes, getAllowanceSize,
   findBetPda, findConfigPda, findRoundPda, getBetDecoder, getBetDiscriminatorBytes, getBetSize,
   getCameraDecoder, getCameraDiscriminatorBytes,
 } from '../../client/src/index';
 import { preview, programAddress } from './config';
-import { previewBets, previewCameras, previewConfig, previewHost, previewRounds } from './mock';
+import { previewAllowances, previewBets, previewCameras, previewConfig, previewHost, previewRounds } from './mock';
 import { walletClient } from './wallet-client';
 
 const { rpc } = walletClient;
 // The public devnet RPC rate-limits (429); poll gently.
 const poll = { refreshInterval: 6000, dedupingInterval: 4000 };
 const confirmed = { commitment: 'confirmed' } as const;
+const clockSysvar = address('SysvarC1ock11111111111111111111111111111111');
+
+export async function getChainTime() {
+  const clock = await fetchEncodedAccount(rpc, clockSysvar, confirmed);
+  assertAccountExists(clock);
+  // The Clock sysvar stores unix_timestamp after four 8-byte fields.
+  return getI64Decoder().decode(clock.data, 32);
+}
 
 async function loadCameras(host?: Address) {
   const base64 = getBase64Encoder();
@@ -118,4 +127,32 @@ async function loadBets(owner: Address) {
 export function useBets(owner: Address | undefined) {
   const result = useSWR(!preview && owner ? ['my-bets', owner] as const : null, ([, owner]) => loadBets(owner), poll);
   return preview ? { ...result, data: previewBets } : result;
+}
+
+async function loadAllowances(owner: Address) {
+  const size = getAllowanceSize();
+  const accounts = await rpc.getProgramAccounts(CROSSLINE_PROGRAM_ADDRESS, {
+    ...confirmed, encoding: 'base64',
+    filters: [{ dataSize: BigInt(size) }, { memcmp: { offset: 8n, bytes: owner, encoding: 'base58' } }],
+  }).send();
+  const decoder = getAllowanceDecoder();
+  const base64 = getBase64Encoder();
+  const discriminator = bytesToHex(getAllowanceDiscriminatorBytes());
+  const allowances = accounts.flatMap(({ account }) => {
+    if (account.owner !== CROSSLINE_PROGRAM_ADDRESS) return [];
+    const data = base64.encode(account.data[0]);
+    if (data.length !== size || bytesToHex(data.slice(0, 8)) !== discriminator) return [];
+    const allowance = decoder.decode(data);
+    return allowance.owner === owner ? [{ allowance, balance: account.lamports }] : [];
+  });
+  if (!allowances.length) return [];
+  const rent = await rpc.getMinimumBalanceForRentExemption(BigInt(size), confirmed).send();
+  return allowances.sort((a, b) => a.allowance.agent.localeCompare(b.allowance.agent))
+    .map(({ allowance, balance }) => ({ allowance, budgetLeft: balance > rent ? balance - rent : 0n }));
+}
+
+export function useAllowances(owner: Address | undefined) {
+  const result = useSWR(!preview && owner ? ['allowances', owner] as const : null,
+    ([, owner]) => loadAllowances(owner), { refreshInterval: 15_000, dedupingInterval: 6_000 });
+  return preview ? { ...result, data: previewAllowances } : result;
 }

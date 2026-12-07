@@ -366,9 +366,9 @@ fieldset:disabled .side-toggle span, fieldset:disabled .amount { opacity: .65; c
   .camera-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .demo { display: none; }
 }
-@media (max-width: 1050px) {
+@media (max-width: 1200px) {
   .header-inner { width: calc(100% - 32px); gap: 12px; min-height: 60px; }
-  .site-nav { position: fixed; z-index: 15; inset: auto 0 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--border); background: var(--surface); }
+  .site-nav { position: fixed; z-index: 15; inset: auto 0 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--border); background: var(--surface); }
   .site-nav a { flex-direction: column; justify-content: center; gap: 3px; min-height: 58px; padding: 0 2px; margin: 0; border-bottom: 0; border-top: 2px solid transparent; font-size: .6875rem; text-align: center; white-space: nowrap; }
   .site-nav a.active { border-top-color: var(--accent); border-bottom-color: transparent; }
   .site-nav svg { display: block; }

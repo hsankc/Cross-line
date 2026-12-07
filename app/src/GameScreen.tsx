@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { currentMultipliers, impliedProbabilities, quote } from '../../client/src/index';
 import { beep, buzz, setSound, useSound } from './sound';
 import { fill, gameText } from './gameText';
-import { usePrefs } from './prefs';
+import { usePrefs, useT } from './prefs';
 import './game.css';
 
 // Live game screen: the camera video full-bleed with overlays (camera chip,
@@ -43,6 +43,8 @@ export interface GameScreenProps {
   busy?: boolean;
   /** Overrides the button text (e.g. "Connect a wallet to bet"). */
   betLabel?: string;
+  /** Devnet Action link supplied by the live game. */
+  blinkUrl?: string;
   onBet: (outcome: Outcome, amountSol: number) => void;
   /** Badge text in the stage corner (defaults to "Live"; use "Replay" for recorded clips). */
   badge?: string;
@@ -54,6 +56,41 @@ const STAKES = [0.01, 0.05, 0.1, 0.5];
 const short = (a: string) => (a.length > 10 ? `${a.slice(0, 4)}…${a.slice(-4)}` : a);
 const sol = (n: number) => n >= 100 ? n.toFixed(0) : n.toFixed(n >= 1 ? 2 : 3).replace(/\.?0+$/, '');
 const lamports = (n: number) => BigInt(Math.round(n * 1e9));
+
+function BlinkShare({ url }: { url: string }) {
+  const t = useT();
+  const [feedback, setFeedback] = useState<{ message: 'wallet.copied' | 'wallet.copyFailed' }>();
+  const post = new URLSearchParams({ text: t('blink.post'), url });
+
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = window.setTimeout(() => setFeedback(undefined), 2000);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setFeedback({ message: 'wallet.copied' });
+    } catch {
+      setFeedback({ message: 'wallet.copyFailed' });
+    }
+  }
+
+  return (
+    <div className="gs-blink">
+      <div className="gs-blink-actions">
+        <a className="secondary" href={`https://x.com/intent/post?${post}`} target="_blank" rel="noreferrer">
+          {t('blink.share')}
+        </a>
+        <button className="secondary" type="button" onClick={() => void copy()}>
+          <span role="status">{t(feedback?.message ?? 'blink.copy')}</span>
+        </button>
+      </div>
+      <p>{t('blink.support')}</p>
+    </div>
+  );
+}
 
 function useNow(ms = 200) {
   const [now, setNow] = useState(() => Date.now() / 1000);
@@ -229,6 +266,7 @@ export function GameScreen(p: GameScreenProps) {
             {open && potential !== undefined && <p>{g.potential} ≈ {sol(potential)} SOL</p>}
             <p>{g.priceProtection}</p>
           </div>
+          {p.blinkUrl && <BlinkShare url={p.blinkUrl} />}
         </div>
 
         <aside className="gs-stats" aria-label={g.stats}>

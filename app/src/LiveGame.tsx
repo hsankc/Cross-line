@@ -13,7 +13,7 @@ import { fill, gameText } from './gameText';
 import { expectedPayout, formatSol } from './round';
 import { trafficStreams, type TrafficStream } from '../../client/src/live-video';
 import { useCamera, useExistingBet, useMyBet, useRounds } from './chain';
-import { preview, programAddress } from './config';
+import { blinkUrl, preview, programAddress } from './config';
 import { GameScreen, type GameBet, type GameRound, type Outcome } from './GameScreen';
 import { LivePlayer } from './LivePlayer';
 import { useEvidence, useWorldClips } from './media';
@@ -273,6 +273,7 @@ export function LiveGame() {
       canBet={canBet}
       busy={tx.pending}
       betLabel={betLabel}
+      blinkUrl={blinkUrl}
       onBet={(o, s) => void onBet(o, s)}
     >
       {clip && !hidden ? <Replay clip={clip} overlay={evidence.data} startsAt={Number(round.betsCloseAt)} endsAt={Number(round.windowEndAt)} preview />

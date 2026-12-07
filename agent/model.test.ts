@@ -5,14 +5,25 @@ import { decide, modelProbabilities } from './model.ts';
 const SOL = 1_000_000_000n;
 const past = (cam: string, counts: (number | null)[]) => counts.map(count => ({ cam, count }));
 
-test('model uses the camera history with add-one smoothing, else all cameras', () => {
-  const history = [...past('a', [5, 6, 6, 7, 7, 7, 8, 9, null]), ...past('b', [20, 21])];
+test('model blends the recent counts of the camera with past win rates', () => {
+  // Camera a: last 6 counts 6,7,7,7,8,9 against range 6-7 -> under 0, range 4, over 2.
+  // Win rates of past markets: 2 under, 1 range, 0 over -> add-one 3,2,1 of 6.
+  const history = [
+    ...past('a', [1, 2, 6, 7, 7, 7, 8, 9]),
+    { cam: 'b', count: 3, win: 'under' as const }, { cam: 'b', count: 2, win: 'under' as const }, { cam: 'b', count: 5, win: 'range' as const },
+  ];
   const m = modelProbabilities(history, 'a', 6, 7);
   assert.equal(m.source, 'camera');
-  assert.equal(m.samples, 8);
-  // under: 5 -> 1+1, range: 6,6,7,7,7 -> 5+1, over: 8,9 -> 2+1; n = 11
-  assert.deepEqual(m.probs, { under: 2 / 11, range: 6 / 11, over: 3 / 11 });
-  assert.equal(modelProbabilities(history, 'b', 6, 7).source, 'all cameras');
+  assert.equal(m.samples, 6);
+  const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-12, `${a} != ${b}`);
+  close(m.probs.under, (0 + 3 * 3 / 6) / 9);
+  close(m.probs.range, (4 + 3 * 2 / 6) / 9);
+  close(m.probs.over, (2 + 3 * 1 / 6) / 9);
+  close(m.probs.under + m.probs.range + m.probs.over, 1);
+  // A camera with no counts yet falls back to the win rates alone.
+  const fresh = modelProbabilities(history, 'z', 6, 7);
+  assert.equal(fresh.source, 'base rates');
+  close(fresh.probs.under, 3 / 6);
 });
 
 test('decide bets the underpriced side within cap and budget, or nothing', () => {

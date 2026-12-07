@@ -44,20 +44,20 @@ export function expectedPayout(round: Round, side: Side, amount: bigint) {
   return side === winner ? amount * (round.poolUnder + round.poolRange + round.poolOver - round.fee) / pool : 0n;
 }
 
-export function formatSol(lamports: bigint) {
+export function formatSol(lamports: bigint, decimals = 4) {
   const whole = lamports / 1_000_000_000n;
-  // Display precision: 4 decimals (rounded down), enough for 0.001 SOL stakes.
-  const fraction = (lamports % 1_000_000_000n).toString().padStart(9, '0').slice(0, 4).replace(/0+$/, '');
+  // Default to four decimals, rounded down, for the existing stake displays.
+  const fraction = (lamports % 1_000_000_000n).toString().padStart(9, '0').slice(0, decimals).replace(/0+$/, '');
   const formatted = whole.toLocaleString('en-US');
   return fraction ? `${formatted}.${fraction}` : formatted;
 }
 
-export function parseSol(input: string) {
+export function parseSol(input: string, minimum = 1_000_000n) {
   if (!/^\d*\.?\d+$/.test(input)) return;
   const [whole, fraction = ''] = input.split('.');
   if (fraction.length > 9 || whole.length > 11) return;
   const amount = BigInt(whole || '0') * 1_000_000_000n + BigInt(fraction.padEnd(9, '0'));
-  if (amount >= 1_000_000n && amount <= 0xffff_ffff_ffff_ffffn) return amount;
+  if (amount >= minimum && amount <= 0xffff_ffff_ffff_ffffn) return amount;
 }
 
 export const roundPath = (id: bigint) => `/rounds/${id}`;

@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { HashRouter, Link, NavLink, Route, Routes } from 'react-router-dom';
 import { ClientProvider } from '@solana/react';
 import '@fontsource-variable/inter';
+import { Agents } from './Agents';
 import { Bets } from './Bets';
 import { Cameras } from './Cameras';
 import { Host } from './Host';
@@ -50,6 +51,7 @@ const nav: [string, MessageKey, MessageKey, string][] = [
   ['/bets', 'nav.bets', 'nav.short.bets', 'M4 5h16v14H4zM4 10h16M9 15h6'],
   ['/leaderboard', 'nav.leaderboard', 'nav.short.leaderboard', 'M7 21h10M12 17v4M6 4h12v5a6 6 0 0 1-12 0zM6 6H3a3 3 0 0 0 3 4M18 6h3a3 3 0 0 1-3 4'],
   ['/host', 'nav.host', 'nav.short.host', 'M12 3v18M3 12h18'],
+  ['/agents', 'nav.agents', 'nav.agents', 'M5 8h14v11H5zM12 5v3M2 12v3M22 12v3M9 12v1M15 12v1M10 16h4'],
   ['/stats', 'nav.data', 'nav.data', 'M4 4v16h16M8 15l4-4 3 2 5-6'],
   ['/how', 'nav.how', 'nav.short.how', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5v.5'],
 ];
@@ -88,6 +90,7 @@ function Shell() {
           <Route path="/demo-replay" element={<DemoReplay />} />
           <Route path="/cameras" element={<Cameras />} />
           <Route path="/host" element={<Host />} />
+          <Route path="/agents" element={<Agents />} />
           <Route path="/bets" element={<Bets />} />
           <Route path="/leaderboard" element={<Leaderboard />} />
           <Route path="/stats" element={<Stats />} />

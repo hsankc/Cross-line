@@ -6,6 +6,10 @@ export const cluster = params.get('cluster') === 'localnet' ? 'localnet' : 'devn
 export const rpcUrl = cluster === 'localnet' ? 'http://127.0.0.1:8899' : 'https://api.devnet.solana.com';
 export const programAddress = CROSSLINE_PROGRAM_ADDRESS;
 
+/** Public base URL of the Crossline Blink worker (blink/). Empty hides the share button. */
+export const blinkBase = 'https://stopped-symbol-usb-fees.trycloudflare.com';
+export const blinkUrl = blinkBase ? `https://dial.to/?action=solana-action:${encodeURIComponent(`${blinkBase}/api/actions/bet`)}&cluster=devnet` : '';
+
 export function explorerLink(type: 'address' | 'tx', value: string) {
   const query = cluster === 'localnet'
     ? new URLSearchParams({ cluster: 'custom', customUrl: rpcUrl })

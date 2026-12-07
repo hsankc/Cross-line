@@ -65,6 +65,11 @@
 .stats-demo { color: var(--accent-text); font-size: .75rem; font-weight: 750; letter-spacing: .04em; }
 .stats-download { flex: none; }
 .stats-preview { margin-bottom: 12px; }
+.stats-source { display: inline-flex; gap: 4px; padding: 4px; margin: 4px 0 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
+.stats-source button { padding: 6px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: .875rem; cursor: pointer; }
+.stats-source button.on { background: var(--accent); color: var(--accent-ink, #111); font-weight: 600; }
+.stats-findings p { margin: 0 0 10px; max-width: 72ch; }
+.stats-findings code { white-space: normal; }
 .stats-report { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .stats-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; }
 .stats-kpis > div { min-width: 0; padding: 16px 18px; }
@@ -101,4 +106,32 @@
   .stats-kpis > div:nth-child(odd) { border-inline-start: 0; }
   .stats-kpis > div:nth-child(n+3) { border-top: 1px solid var(--border); }
   .stats-kpis > div:last-child { grid-column: 1 / -1; }
+}
+
+/* Agent allowances */
+.agents-heading > .demo { display: inline-block; }
+.agents-rules { display: grid; gap: 4px; margin: 0; padding-inline-start: 1.25em; color: var(--ink-2); }
+.agents-rules li::marker { color: var(--accent-text); }
+.agents-example { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.agents-example code { padding: 3px 7px; border-radius: var(--radius-sm); background: var(--surface-2); overflow-wrap: anywhere; }
+.agents-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; gap: 20px; }
+.agents-grant, .agents-card { padding: 18px 20px; }
+.agents-grant h2 { margin-bottom: 12px; }
+.agents-grant .primary { margin-top: 14px; }
+.agents-amounts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.agents-list h2 { margin-bottom: 12px; }
+.agents-feedback:empty { display: none; }
+.agents-feedback { margin-bottom: 12px; }
+.agents-card { display: grid; justify-items: start; gap: 12px; }
+.agents-card-heading { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.agents-card-heading a { font-variant-numeric: tabular-nums; }
+.agents-expired { color: var(--muted); font-size: .75rem; }
+.agents-facts { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 0; }
+.agents-facts dt { color: var(--muted); font-size: .8125rem; }
+.agents-facts dd { margin: 2px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.agents-facts .agents-budget dd { color: var(--accent-text); }
+.agents-expiry { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  .agents-grid { grid-template-columns: minmax(0, 1fr); }
+  .agents-grant, .agents-card { padding: 14px 16px; }
 }

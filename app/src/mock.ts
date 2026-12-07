@@ -1,5 +1,5 @@
 import { address, none, some } from '@solana/kit';
-import { CameraStatus, RoundStatus, Side, type Bet, type Camera, type Round } from '../../client/src/index';
+import { CameraStatus, RoundStatus, Side, getAllowanceDiscriminatorBytes, type Allowance, type Bet, type Camera, type Round } from '../../client/src/index';
 import { nowSeconds } from './round';
 import { MARKET_SIDES, type MarketHistory, type MarketRound } from './statsData';
 
@@ -21,6 +21,22 @@ const cameraExamples = [
   { name: 'istanbul-highway-01', country: 'TR', status: CameraStatus.Approved, rounds: 6n, earned: 90_000_000n, host: keys[0] },
 ];
 export const previewHost = keys[0];
+export const previewAllowances: { allowance: Allowance; budgetLeft: bigint }[] = [
+  {
+    allowance: {
+      discriminator: getAllowanceDiscriminatorBytes(), owner: previewHost, agent: keys[1], bump: 0,
+      perBetCap: 20_000_000n, expiresAt: start + 7n * 86_400n, spent: 60_000_000n, bets: 3,
+    },
+    budgetLeft: 140_000_000n,
+  },
+  {
+    allowance: {
+      discriminator: getAllowanceDiscriminatorBytes(), owner: previewHost, agent: keys[2], bump: 0,
+      perBetCap: 10_000_000n, expiresAt: start - 86_400n, spent: 20_000_000n, bets: 2,
+    },
+    budgetLeft: 80_000_000n,
+  },
+];
 export const previewCameras = cameraExamples.map(({ country, ...camera }, index): { publicKey: typeof keys[number]; data: Camera } => ({
   publicKey: keys[index],
   data: { ...camera, country: new TextEncoder().encode(country), discriminator: empty, registeredAt: start, bump: 0 },

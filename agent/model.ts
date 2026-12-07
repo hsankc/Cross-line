@@ -2,7 +2,7 @@
 // counts, compare it with the market price, and size a bet with fractional Kelly.
 import { currentMultipliers, impliedProbabilities, quote, type OddsSide, type Pools } from '../client/src/odds.ts';
 
-export interface PastRound { cam: string; count: number | null }
+export interface PastRound { cam: string; count: number | null; win?: OddsSide | null }
 
 export interface Decision {
   side: OddsSide;
@@ -21,25 +21,31 @@ export interface Decision {
 const SIDES: OddsSide[] = ['under', 'range', 'over'];
 
 /**
- * P(under / range / over) for a range [lo, hi] from past counts of this camera
- * (all cameras when it has fewer than `minSamples`), with add-one smoothing so a
- * side never seen still gets a small chance.
+ * P(under / range / over) for a range [lo, hi]: the camera's last `recent` counts placed
+ * against this range, shrunk towards the overall win rates of past markets with weight
+ * `priorWeight` (add-one smoothed). Traffic changes through the day, so recent counts say
+ * more than the whole history; the win rates correct for a range rule that favours a side.
+ * Defaults chosen on the Dev3pack archive (see agent/backtest.ts): recent 6, weight 3.
  */
-export function modelProbabilities(history: PastRound[], cam: string, lo: number, hi: number, minSamples = 8) {
-  const counted = history.filter((r): r is PastRound & { count: number } => r.count !== null);
-  const own = counted.filter(r => r.cam === cam);
-  const sample = own.length >= minSamples ? own : counted;
-  const hits = { under: 1, range: 1, over: 1 };
-  for (const { count } of sample) {
+export function modelProbabilities(history: PastRound[], cam: string, lo: number, hi: number, opts: { recent?: number; priorWeight?: number } = {}) {
+  const recent = opts.recent ?? 6;
+  const weight = opts.priorWeight ?? 3;
+  const own = history.filter((r): r is PastRound & { count: number } => r.count !== null && r.cam === cam).slice(-recent);
+  const base = { under: 1, range: 1, over: 1 };
+  for (const r of history) if (r.win) base[r.win]++;
+  const baseTotal = base.under + base.range + base.over;
+  const hits = { under: 0, range: 0, over: 0 };
+  for (const { count } of own) {
     if (count < lo) hits.under++;
     else if (count <= hi) hits.range++;
     else hits.over++;
   }
-  const n = hits.under + hits.range + hits.over;
+  const n = own.length + weight;
+  const prob = (s: OddsSide) => (hits[s] + (weight * base[s]) / baseTotal) / n;
   return {
-    probs: { under: hits.under / n, range: hits.range / n, over: hits.over / n } as Record<OddsSide, number>,
-    samples: sample.length,
-    source: sample === own ? 'camera' as const : 'all cameras' as const,
+    probs: { under: prob('under'), range: prob('range'), over: prob('over') } as Record<OddsSide, number>,
+    samples: own.length,
+    source: own.length ? 'camera' as const : 'base rates' as const,
   };
 }
 

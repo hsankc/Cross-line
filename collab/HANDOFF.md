@@ -16,3 +16,11 @@ Each task appends at most 15 lines: task id, files, how to run, open problems.
 - Run `npm -w app run dev` and open `http://localhost:5173/Cross-line/#/stats?mock=1`.
 - `npm -w app run build` passed with a Vite chunk-size warning. Edge checks passed in both themes at 375 px and desktop widths, including Turkish and the game card quote and empty pool.
 - Archive loading, 404, empty history, error, and a populated response were checked with intercepted responses. The live archive fetch failed in this environment. No devnet bet was submitted.
+
+## U2 — Agents page and Share as Blink
+
+- Agents: `app/src/{Agents.tsx,chain.ts,i18n.ts,main.tsx,mock.ts,pages.css,round.ts,styles.css}`. Grant expiry uses the Solana Clock sysvar. Remaining budget excludes rent.
+- Blink: `app/src/{config.ts,LiveGame.tsx,GameScreen.tsx,game.css,i18n.ts}`. The live route passes the devnet Action link to the share controls.
+- Run `npm -w app run dev`. Open `/Cross-line/#/agents` or use `/Cross-line/?mock=1#/agents` for the two read-only fixtures.
+- `npx.cmd tsc --noEmit -p app` and `npm.cmd -w app run build` passed offline. Vite reported chunks above 500 kB.
+- Browser layout, clipboard and X intent behavior, the Blink endpoint, and live devnet allowance reads and transactions were not exercised.
