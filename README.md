@@ -2,547 +2,297 @@
   <img src="docs/images/banner.png" alt="Crossline: how many vehicles cross the line? Bet on it live." width="100%">
 </p>
 
-<h3 align="center">Bet on the world's traffic. Watch the count.</h3>
+<h3 align="center">A prediction market on real-world counts: live odds, open data, bets from a link, and agents with on-chain budgets.</h3>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Solana-devnet-9945FF?logo=solana&logoColor=white" alt="Solana devnet">
   <img src="https://img.shields.io/badge/Anchor-1.2.2-1f6feb" alt="Anchor 1.2.2">
-  <img src="https://img.shields.io/badge/Rust-1.89-orange?logo=rust" alt="Rust 1.89">
-  <img src="https://img.shields.io/badge/LiteSVM-15_tests-2ea44f" alt="15 LiteSVM tests">
-  <img src="https://img.shields.io/badge/vision-YOLOX--tiny_%C2%B7_ONNX-e5b75f" alt="YOLOX-tiny on ONNX Runtime">
-  <img src="https://img.shields.io/badge/React-Vite-61DAFB?logo=react&logoColor=black" alt="React and Vite">
+  <img src="https://img.shields.io/badge/LiteSVM-13_tests-2ea44f" alt="13 LiteSVM tests">
+  <img src="https://img.shields.io/badge/Solana_Actions-Blinks-14F195" alt="Solana Actions and Blinks">
   <img src="https://img.shields.io/badge/license-MIT-lightgrey" alt="MIT license">
   <img src="https://img.shields.io/badge/DEMO-test_SOL_only-red" alt="Demo, test SOL only">
 </p>
 
 <p align="center">
-  <b><a href="https://hsankc.github.io/traffic-bet/">▶ Play now</a></b> ·
-  <a href="#how-a-round-works">How it works</a> ·
-  <a href="#the-smart-contract">Smart contract</a> ·
-  <a href="#architecture">Architecture</a> ·
-  <a href="#roadmap">Roadmap</a> ·
-  <a href="README.tr.md">Türkçe</a>
+  <b><a href="https://hsankc.github.io/Cross-line/">▶ Play now</a></b> ·
+  <a href="#what-is-new-in-this-hackathon">What is new</a> ·
+  <a href="#market-design">Market design</a> ·
+  <a href="#the-program">Program</a> ·
+  <a href="#proof-on-devnet">Proof on devnet</a> ·
+  <a href="#run-it">Run it</a>
 </p>
 
 ---
 
-**Crossline** is a live prediction game on Solana. A real public traffic camera shows a road with a gold line across it. You guess how many vehicles will cross that line in the next 30 seconds: **Under**, **Range** or **Over**. Your stake goes into an escrow owned by the program, a computer-vision oracle counts the cars, the count and a hash of its evidence go on-chain, and the program pays the winners straight to their wallets. Nobody holds the money except the program, and anyone can re-check every count.
+**Crossline** is a parimutuel prediction market on things that can be counted in the real world. Today the event is traffic: a public camera shows a road with a gold line, and every round asks how many vehicles will cross it in the next 30 seconds: **Under**, **Range** or **Over**. Stakes sit in a Solana program. A computer-vision oracle counts the vehicles and writes the count and a hash of its evidence on-chain. The program then picks the winner and pays every bet in batches, with no claim step.
+
+A round takes about 80 seconds, so a market opens, prices, resolves and pays out more than 40 times an hour. That makes it a good test bed for market mechanics. You can watch the odds move, check the oracle against its own history, and let a bot trade with a budget it cannot exceed.
 
 > **DEMO.** Runs on Solana devnet with test SOL only. It is not a gambling service and takes no real money.
 
-<table>
-<tr>
-<td width="62%" valign="top">
+## What is new in this hackathon
 
-### At a glance
+Crossline was first built at the **Dev3pack Solana hackathon (27–29 November 2026)**, in [hsankc/traffic-bet](https://github.com/hsankc/traffic-bet). This repository starts with one import commit of that code ([`30f6a61`](https://github.com/hsankc/Cross-line/commit/30f6a61)). **Everything after that commit was built for the Solana Perps and Prediction Markets hackathon, on 7–8 December 2026.**
 
-- **18 live public cameras** in 2 countries: Louisiana interstates (US) and city intersections in Yogyakarta (Indonesia).
-- **A new round about every 80 seconds**: 45 s of betting, 30 s of counting, then settlement on-chain.
-- **Computer vision in real time**: YOLOX-tiny on ONNX Runtime, 8 frames a second, one count per vehicle at the gold line.
-- **Every round is provable**: the evidence hash is on-chain, the boxes are public, and your browser recounts them.
-- **Automatic payouts**: after a 30 s challenge window the program sends winnings to each winner's wallet.
-- **Camera hosts earn 20% of the round fee.**
+| Built during this hackathon | Already built at Dev3pack |
+| --- | --- |
+| **A new program, `crossline`**, rewritten from scratch with a new program ID: batch payouts, round closing with rent refund, price protection (`min_payout`), adding to a position, agent allowances and richer events. 13 new LiteSVM tests. | The first program, `traffic_bet`: escrow, three-way rounds, settlement, voids, expiry, fee split, payouts one bet at a time. |
+| **A. Bet from a link (Solana Actions / Blinks).** A Cloudflare Worker serves the current round as an Action, so a post on X or a Telegram message can place a bet. | Web app with wallet bets. |
+| **B. Live odds and price protection.** Each side shows its implied probability and payout multiplier. Your quote uses the same integer math as the program, and the program rejects the bet if the pool moved against you. | Multiplier estimate in the UI, not enforced. |
+| **C. Open market data.** Every resolved market is published as `market/history.json`. A `/stats` page shows calibration (market probability vs. what happened), outcome mix and per-camera counts. A JSON API serves the live market. | Per-round evidence files and proof pages. |
+| **D. Agents with on-chain budgets.** An owner funds an `Allowance` for an agent key, with a per-bet cap and an expiry. The agent trades with a value model built on the open data. Winnings always go to the owner. | No agents. |
+| Oracle moved to batch payouts and round closing; history publishing. | Oracle, YOLOX vehicle counting, live cameras, evidence archive, browser recount. |
 
-</td>
-<td width="38%" align="center" valign="top">
-
-<img src="docs/images/qr.png" alt="QR code to hsankc.github.io/traffic-bet" width="210"><br>
-<b>Scan to play</b><br>
-<a href="https://hsankc.github.io/traffic-bet/">hsankc.github.io/traffic-bet</a>
-
-</td>
-</tr>
-</table>
-
-<p align="center">
-  <img src="docs/images/counting.gif" alt="YOLOX boxes on a recorded replay; the counter goes up as each vehicle crosses the gold line" width="720"><br>
-  <sub>Vehicle detection and counting on a recorded replay clip (Pexels, free licence). Live rounds use the same pipeline on live cameras.</sub>
-</p>
-
-## Contents
-
-- [Links](#links)
-- [Screens](#screens)
-- [How a round works](#how-a-round-works)
-- [Architecture](#architecture)
-- [The smart contract](#the-smart-contract)
-- [Why Solana](#why-solana)
-- [Business model](#business-model)
-- [Trust model and fair play](#trust-model-and-fair-play)
-- [Vehicle counting](#vehicle-counting)
-- [Tech stack](#tech-stack)
-- [Roadmap](#roadmap)
-- [Run it locally](#run-it-locally)
-- [Operating it on devnet](#operating-it-on-devnet)
-- [Built during the hackathon](#built-during-the-hackathon)
-- [Credits and disclaimer](#credits-and-disclaimer)
+The program, the odds math, the Blink worker, the agent, the market history and the stats page are new code. The vision pipeline, the cameras and most of the web app come from Dev3pack and were adapted to the new program.
 
 ## Links
 
 | What | Where |
 | --- | --- |
-| Live app | [hsankc.github.io/traffic-bet](https://hsankc.github.io/traffic-bet/) |
-| Anchor program (devnet) | [`DMJqUqf5cNcBFrUyzACK32mkox8pwVFesrxSZk9MtC3D`](https://explorer.solana.com/address/DMJqUqf5cNcBFrUyzACK32mkox8pwVFesrxSZk9MtC3D?cluster=devnet) |
-| Program data | [`3fHvQSSB9apgKsm5occf5qATYH318ZX6J6JPAYdXnWfH`](https://explorer.solana.com/address/3fHvQSSB9apgKsm5occf5qATYH318ZX6J6JPAYdXnWfH?cluster=devnet) |
-| Config account | [`HPciMxxfksY56GKFxXRa1aWrVmv8SiL2MzU73RhQeSF6`](https://explorer.solana.com/address/HPciMxxfksY56GKFxXRa1aWrVmv8SiL2MzU73RhQeSF6?cluster=devnet) |
-| Operator / upgrade authority | [`BuiNfCgpr2LH4qhxGomdaEW5FYpPFUJhYdstkeWUfbb1`](https://explorer.solana.com/address/BuiNfCgpr2LH4qhxGomdaEW5FYpPFUJhYdstkeWUfbb1?cluster=devnet) |
-| Program source | [`programs/traffic_bet/src`](programs/traffic_bet/src) · tests in [`tests/flow.rs`](programs/traffic_bet/tests/flow.rs) |
-| IDL | [`idl/traffic_bet.json`](idl/traffic_bet.json) |
-| Round evidence | [`evidence` branch](https://github.com/hsankc/traffic-bet/tree/evidence), one JSON file per live round in `live/` |
-| Example round proof | [Round #1360](https://hsankc.github.io/traffic-bet/#/rounds/1360) |
+| Live app | [hsankc.github.io/Cross-line](https://hsankc.github.io/Cross-line/) |
+| Open market stats | [hsankc.github.io/Cross-line/#/stats](https://hsankc.github.io/Cross-line/#/stats) |
+| Program `crossline` (devnet) | [`B6hniv7UgqUtVRVRqrm1dsp6ZRrohoVdGg1z9BUPDKo5`](https://explorer.solana.com/address/B6hniv7UgqUtVRVRqrm1dsp6ZRrohoVdGg1z9BUPDKo5?cluster=devnet) |
+| Program source and tests | [`programs/crossline/src`](programs/crossline/src) · [`tests/flow.rs`](programs/crossline/tests/flow.rs) |
+| IDL | [`idl/crossline.json`](idl/crossline.json) |
+| Blink (Solana Action) | [`blink/src/index.ts`](blink/src/index.ts) |
+| Market history (open data) | [`market/history.json` on the `evidence` branch](https://github.com/hsankc/Cross-line/blob/evidence/market/history.json) |
+| Agent | [`agent/`](agent) |
+| Previous version (Dev3pack) | [hsankc/traffic-bet](https://github.com/hsankc/traffic-bet) |
 | Team | Hasan Kaşıkcı (solo) |
 
-## Screens
+## Market design
 
-| Live round and bet panel | Recorded replay with the vision overlay |
-| --- | --- |
-| ![Live Yogyakarta camera with the gold line, Under / Range / Over cards and a connected wallet](docs/images/shot-live.jpg) | ![New York replay with YOLOX boxes and the vehicle counter](docs/images/shot-replay.jpg) |
-| **Round history** | **Round proof** |
-| ![Rounds list with camera, range, count, outcome and pool](docs/images/shot-history.jpg) | ![Round proof with the commitment, evidence hash and recount all matching](docs/images/shot-proof.jpg) |
-| **The program on Solana Explorer** | **Leaderboard** |
-| ![Program account and transaction history on Solana Explorer](docs/images/shot-explorer.jpg) | ![Leaderboard of wallets by net winnings, demo bots labelled](docs/images/shot-leaderboard.jpg) |
+Each round is a **three-way parimutuel market**: three pools, Under, Range and Over. The range `lo–hi` is set from the camera's recent counts so that all three sides are plausible. Under wins if the count is `< lo`, Range if `lo ≤ count ≤ hi`, Over if `count > hi`.
 
-<details>
-<summary><b>More screens</b>: landing page, cameras, phone</summary>
+**Price.** A side's implied probability is its share of the total pool. Its multiplier is what one lamport on that side returns if it wins:
 
-![Landing page: live round card, cameras, countries, round length and fee](docs/images/shot-landing.jpg)
+```text
+fee        = floor(total * fee_bps / 10,000)   only when the round has both winners and losers, else 0
+payout     = floor(stake * (total - fee) / winning_pool)
+multiplier = payout / stake
+```
 
-| Cameras | Live game on a phone |
-| --- | --- |
-| ![Cameras with city, local time, rounds and host earnings](docs/images/cameras.png) | <img src="docs/images/live-mobile.png" alt="Live game on a phone" width="260"> |
+The demo uses `fee_bps` 200 (2%). 20% of the fee goes to the camera's host and 80% to the treasury.
 
-</details>
+**Price protection.** In a parimutuel pool your price moves when others bet after you, and also between the moment you see a quote and the moment your bet lands. Every bet carries `min_payout`. The program recomputes your payout with your stake added to the pools. If the payout is lower than `min_payout`, the bet is rejected. The app sets `min_payout` 10% below the quote it shows. The quote is computed by [`client/src/odds.ts`](client/src/odds.ts), which mirrors the program's integer math; its unit tests check the same rounding rules as the program.
 
-*Screenshots of the deployed site on devnet. Camera video: Louisiana DOTD (511LA) and Pemerintah Kota Yogyakarta.*
+**Adding to a position.** A wallet can add to its bet on the same side. The program keeps one position per wallet per round.
+
+**Resolution.** The oracle settles with the count and the SHA-256 of its evidence file. A 30-second challenge window follows, in which the admin can void a disputed round and everyone is refunded. If the oracle misses its deadline, anyone can expire the round, and that also refunds everyone.
+
+**Settlement and cleanup.** After the challenge window anyone can call `payout_batch`, which pays many bets in one atomic transaction. Then `close_round` sends the fee to host and treasury, sends rounding dust to the treasury and returns the round's rent. Nobody has to claim, and no account is left open.
+
+## The four features
+
+### A. Bet from a link (Solana Actions / Blinks)
+
+[`blink/`](blink) is a Cloudflare Worker that turns the current round into a [Solana Action](https://solana.com/developers/guides/advanced/actions). One link always points at the round that is open now:
+
+- `GET /api/actions/bet` returns the card: the camera, the range, live odds for each side, time left, and buttons for 0.01 SOL on Under, Range or Over, plus a custom side and amount.
+- `POST /api/actions/bet?side=over&amount=0.01` returns an unsigned v0 transaction with `place_bet` and price protection from the same odds math. The wallet signs it.
+- `GET /api/markets` returns the live market as JSON: pools, implied probabilities and multipliers.
+- `/actions.json` maps `/bet` to the Action, so a shared site link unfurls as a Blink.
+
+The Worker refuses to build a bet for the camera's host or for a side opposite to the wallet's existing position, because the program would reject both. The RPC key stays in a Worker secret.
+
+### B. Live odds
+
+The bet cards show each side's pool share as a bar and a percentage, plus the multiplier. Before you sign, the panel shows "you would get ≈ X SOL", the protected amount and an explanation of price protection, in English and Turkish.
+
+### C. Open market data and calibration
+
+When a round resolves or is voided, the oracle appends a record to [`market/history.json`](https://github.com/hsankc/Cross-line/blob/evidence/market/history.json): camera, range, count, winning side, the three pools, bettors and time. The format is in [`oracle/src/market-history.ts`](oracle/src/market-history.ts). The `/stats` page reads it and shows:
+
+- **Calibration**: every side of every resolved market goes into a bucket by the probability its pool share implied (0–10%, 10–20%, …), and each bucket shows how often those sides actually won. A well-priced market lies on the diagonal.
+- Outcome mix, void rate, volume and bettors.
+- Per-camera counts: mean, spread and number of rounds, which is what the range is set from.
+- The last 20 rounds, each linking to its proof page.
+
+All of it can be downloaded. The live market is also served as JSON at `/api/markets`.
+
+### D. Agents with on-chain budgets
+
+An **allowance** lets a wallet hand an agent a budget without handing over its keys:
+
+```text
+set_allowance(agent, per_bet_cap, expires_at, deposit)   owner locks SOL in an Allowance PDA
+place_bet_for(side, amount, min_payout)                  agent bets from it, as the owner
+revoke_allowance()                                       owner takes back what is left, any time
+```
+
+The program checks that each bet is at most `per_bet_cap`, that the allowance has not expired and that the budget covers the stake. The position belongs to the **owner**, so winnings and refunds go to the owner's wallet. The agent's key pays transaction fees. The rent of a new bet account comes out of the budget and returns to the owner when the bet closes. The agent cannot send the budget anywhere else.
+
+[`agent/agent.ts`](agent/agent.ts) is an example agent. For the open round it estimates P(Under / Range / Over) from the camera's past counts in the open market history (add-one smoothing, falling back to all cameras when one has too little history). It compares that with the pool's price and, if one side's expected value clears a threshold, bets a quarter-Kelly stake with price protection. Every decision is logged with the model's numbers. The model is in [`agent/model.ts`](agent/model.ts) and has tests.
+
+```sh
+npx tsx agent/allowance.ts grant --agent <agent address> --cap 0.02 --budget 0.2 --days 1
+npx tsx agent/agent.ts --owner <owner address>
+```
 
 ## How a round works
-
-1. **Open (45 s of betting).** The oracle picks a random approved camera (never the same twice in a row) and opens a round with a count **range** `lo–hi` (the median of that camera's recent counts, ±1) and a commitment `sha256("stream:<camera id>:<bets close, unix seconds>")`.
-2. **Bet.** Under wins if the final count is `< lo`, Range if `lo ≤ count ≤ hi`, Over if `count > hi`. Stakes (minimum 0.001 SOL) sit in the round account. One bet per wallet per round. The camera host cannot bet on its own camera.
-3. **Count (30 s).** The oracle reads the live HLS stream, runs YOLOX-tiny on 8 frames a second and counts each vehicle whose track crosses the gold line. The site shows the count as it happens.
-4. **Settle.** The oracle writes the count and the SHA-256 of the evidence file (every detection of the window) on-chain. The program derives the winning side and the fee.
-5. **Challenge window (30 s).** The admin can void a disputed round and everyone is refunded. When the window closes, the oracle calls the permissionless `payout` instruction and winners are paid automatically.
-6. **Safety nets.** A window with an unusable capture is voided right away. If the oracle misses the settle deadline, anyone can expire the round and every bettor gets a full refund.
 
 ```mermaid
 sequenceDiagram
     participant O as Oracle
-    participant P as Program
-    participant U as Player
-    participant H as Host
+    participant P as crossline program
+    participant U as Player / Blink / Agent
     participant A as Admin
 
-    H->>P: register_camera
-    A->>P: set_camera_status(Approved)
     O->>P: create_round(commitment, range lo-hi, schedule)
-    U->>P: place_bet(Under | Range | Over) while bets are open
-    Note over O,U: 30 s window: stream decoded, YOLOX boxes, line crossings, live count
-    alt Oracle settles by the deadline
-        O->>P: settle_round(count, evidence hash)
-        alt Admin voids during the challenge window
-            A->>P: void_round
-            O->>P: payout (full refunds)
-        else Challenge window closes
-            O->>P: payout (winnings to bet.owner)
-            O->>P: collect_fee (host share + treasury)
-        end
-    else Deadline passes or capture unusable
-        U->>P: expire_round / admin void_round
-        O->>P: payout (full refunds)
+    U->>P: place_bet(side, amount, min_payout) / place_bet_for(...)
+    Note over O: 30 s of live video, YOLOX boxes, line crossings
+    O->>P: settle_round(count, evidence hash)
+    opt challenge window (30 s)
+        A->>P: void_round (refund everyone)
     end
+    O->>P: payout_batch (8 bets per transaction, atomic)
+    O->>P: close_round (fee to host + treasury, rent back)
+    O-->>U: market/history.json updated
 ```
-
-The round account only ever moves through three states:
 
 ```mermaid
 stateDiagram-v2
     [*] --> Open: create_round
-    Open --> Open: place_bet before bets_close_at
+    Open --> Open: place_bet / place_bet_for before bets_close_at
     Open --> Settled: settle_round(count, evidence hash)
     Open --> Void: void_round (admin) or expire_round (anyone, after the deadline)
     Settled --> Void: void_round during the challenge window
-    Settled --> [*]: payout to winners, collect_fee
-    Void --> [*]: payout refunds every stake
+    Settled --> Closed: payout_batch for every bet, then close_round
+    Void --> Closed: payout_batch refunds, then close_round
+    Closed --> [*]
 ```
 
-## Architecture
+## The program
 
-<p align="center">
-  <img src="docs/images/pipeline.gif" alt="Animated pipeline: camera, oracle, vision, count, Solana" width="880">
-</p>
-
-```mermaid
-flowchart LR
-    subgraph oracle["Oracle (TypeScript, operator machine)"]
-        CAM["Public traffic camera<br/>HLS stream"] --> FF["ffmpeg<br/>decode at 8 fps"]
-        FF --> YX["YOLOX-tiny<br/>ONNX Runtime"]
-        YX --> TR["Tracker<br/>gold-line crossings"]
-        TR --> EV["Evidence JSON<br/>SHA-256"]
-    end
-    subgraph chain["Solana devnet"]
-        PRG["Anchor program<br/>traffic_bet"] --- PDA[("Config · Camera<br/>Round · Bet PDAs")]
-    end
-    TR -- "live count (SSE)" --> APP
-    EV -- "archived" --> GH[("GitHub<br/>evidence branch")]
-    EV -- "settle_round(count, hash)" --> PRG
-    APP["Web app<br/>React + @solana/kit"] -- "place_bet" --> PRG
-    GH -- "browser recount" --> APP
-    PRG -- "payout" --> W["Winners' wallets"]
-```
-
-| Part | What it does | Where |
-| --- | --- | --- |
-| **Anchor program** | Holds every stake in escrow, enforces the timing, derives the winner, splits the fee and pays out. | [`programs/traffic_bet`](programs/traffic_bet) |
-| **Oracle** | Opens rounds, decodes the camera stream, detects and counts vehicles, publishes evidence, settles, triggers payouts. | [`oracle/src/live-video.ts`](oracle/src/live-video.ts) |
-| **Shared counter** | One tracker used by the oracle and by the browser, so a recount gives the same number. | [`client/src/counting.ts`](client/src/counting.ts) |
-| **Generated client** | Typed instructions and accounts generated by Codama from the IDL, on `@solana/kit`. | [`client/gen`](client/gen) |
-| **Web app** | Live game, wallet bets, round history and proofs, cameras, leaderboard, host page. English and Turkish, light and dark. | [`app/src`](app/src) |
-| **Live count feed** | Read-only Server-Sent Events from the oracle, through an outbound tunnel. Display only. | [Live count feed and tunnel](#live-count-feed-and-tunnel) |
-| **Evidence archive** | Public JSON per round on the `evidence` branch. Its hash is on-chain. | [`evidence` branch](https://github.com/hsankc/traffic-bet/tree/evidence) |
-
-More detail in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
-
-## The smart contract
-
-The program `traffic_bet` ([`DMJqUq…MtC3D` on Explorer](https://explorer.solana.com/address/DMJqUqf5cNcBFrUyzACK32mkox8pwVFesrxSZk9MtC3D?cluster=devnet)) is the referee and the bank of the game. In plain words, it:
-
-- **keeps the money**: every stake sits in a round account owned by the program. Nobody, not even the operator, has an instruction to withdraw it;
-- **keeps the time**: bets after `bets_close_at` are rejected by the chain clock, and a settlement after the deadline is refused;
-- **decides the winner**: the oracle only supplies the count and the evidence hash; the program works out Under, Range or Over and the payouts;
-- **pays out**: winnings and refunds go only to `bet.owner`, and the bet account is closed so it cannot be paid twice;
-- **pays the hosts**: 20% of each fee goes to the camera's host, 80% to the treasury;
-- **protects players**: hosts cannot bet on their own camera, disputed rounds can be voided and refunded, and missed rounds expire into full refunds.
+`crossline` ([Explorer](https://explorer.solana.com/address/B6hniv7UgqUtVRVRqrm1dsp6ZRrohoVdGg1z9BUPDKo5?cluster=devnet)), Anchor 1.2.2. It holds every stake, keeps the clock, derives the winner and pays out. The operator has no instruction that withdraws stakes or sends a payout anywhere but the bet's owner.
 
 ### Accounts
 
-Seeds use raw public-key bytes, UTF-8 name bytes and an eight-byte little-endian round ID (`u64_le`).
-
-| Account | PDA seeds | Key fields |
+| Account | Seeds | Holds |
 | --- | --- | --- |
 | `Config` | `["config"]` | Admin, oracle, treasury, `fee_bps`, `host_share_bps`, `challenge_secs`, `round_count`. |
-| `Camera` | `["camera", host, name_bytes]` | Host, name, country code, status (`Pending`, `Approved`, `Suspended`), rounds, earnings. |
-| `Round` | `["round", u64_le(id)]` | ID, camera, host, source commitment (`clip_hash`), `range_lo`, `range_hi`, times and deadlines, status (`Open`, `Settled`, `Void`), count, evidence hash, winning side, pools `pool_under`, `pool_range`, `pool_over`, fee, bettor count. Holds stakes above its rent reserve. |
-| `Bet` | `["bet", round, owner]` | Round, owner, side (`Under`, `Range`, `Over`), amount, placement time. One per wallet per round. |
+| `Camera` | `["camera", host, name]` | Host, name, country, status (Pending, Approved, Suspended), rounds, earnings. |
+| `Round` | `["round", u64_le(id)]` | Camera, host, rent payer, commitment, range, schedule, status, count, evidence hash, winner, three pools, fee, bettors, `open_bets`, `paid_out`. Holds the stakes. |
+| `Bet` | `["bet", round, owner]` | Owner, side, amount, and who placed it (the owner or an agent). |
+| `Allowance` | `["allowance", owner, agent]` | Per-bet cap, expiry, amount spent, number of bets. Holds the agent's budget. |
 
 ### Instructions
 
-| Instruction | Who | What the program checks |
+| Instruction | Who | Checks |
 | --- | --- | --- |
-| `init_config`, `update_config` | Admin | Fee ≤ 10%, host share ≤ 100%, challenge 0–86,400 s. |
-| `register_camera` | Host wallet | Name 1–32 bytes, two-letter country code; starts `Pending`. |
-| `set_camera_status` | Admin | Approves or suspends a camera. |
-| `create_round(clip_hash, range_lo, range_hi, bets_close_at, window_end_at, settle_deadline)` | Oracle | Camera approved, `range_lo <= range_hi`, `now < bets_close_at < window_end_at < settle_deadline`. |
-| `place_bet(side, amount)` | Player | Round open, before cutoff, stake ≥ 1,000,000 lamports, new Bet PDA, signer is not the host. |
-| `settle_round(count, evidence_hash)` | Oracle | Round open, `window_end_at <= now <= settle_deadline`. Derives the winning side and fee. |
-| `void_round` | Admin | Round open, or settled with the challenge window still active. |
-| `expire_round` | Anyone | Round open and `now > settle_deadline`. |
-| `payout` | Anyone | Round void, or challenge window over. Sends the winnings or refund and the bet's rent to `bet.owner` and closes the bet. |
-| `claim` | Bet owner | Same rules as `payout`; kept as a manual fallback. |
-| `collect_fee` | Anyone | Settled, challenge window over, positive uncollected fee. Splits it between host and treasury. |
+| `init_config`, `update_config` | Admin | Fee ≤ 10%, host share ≤ 100%, challenge window ≤ 1 day. |
+| `register_camera`, `set_camera_status` | Host, Admin | Name and country format; cameras start Pending. |
+| `create_round` | Oracle | Camera approved, `lo ≤ hi`, `now < bets_close_at < window_end_at < settle_deadline`. |
+| `place_bet(side, amount, min_payout)` | Player | Round open and before cutoff, stake ≥ 0.001 SOL, not the camera's host, same side when adding, payout ≥ `min_payout`. |
+| `settle_round(count, evidence_hash)` | Oracle | `window_end_at ≤ now ≤ settle_deadline`; derives winner and fee. |
+| `void_round` / `expire_round` | Admin / anyone | Open, or settled within the challenge window / past the deadline. |
+| `payout_batch` | Anyone | Payouts open. Each (bet, owner) pair must be a bet of this round paid to its owner; one bad pair rolls back the whole batch. Pays, closes each bet, returns its rent. |
+| `claim` | Bet owner | Same rules for one bet; a fallback. |
+| `close_round` | Anyone | Payouts open and `open_bets == 0`. Fee to host and treasury, dust to treasury, rent to the payer. |
+| `set_allowance`, `revoke_allowance` | Owner | Expiry in the future and at most 30 days; revoke returns everything left. |
+| `place_bet_for(side, amount, min_payout)` | Agent | Same as `place_bet` for the owner, plus `amount ≤ per_bet_cap`, not expired, budget covers stake and rent. |
 
-### Payout math
-
-Integer lamports, divisions round down. `total_pool` = under + range + over; `winning_pool` is the winning side's pool.
-
-```text
-fee            = floor(total_pool * fee_bps / 10,000)   if the winning pool is non-empty and not the whole pool, else 0
-winning payout = floor(stake * (total_pool - fee) / winning_pool)
-host share     = floor(fee * host_share_bps / 10,000)
-treasury share = fee - host share
-```
-
-Void rounds, and settled rounds where nobody bet on the winning side, refund every stake. If every bet is on the winning side, winners get their stakes back and no fee is taken. The oracle pays four bets per transaction once the challenge window ends; `npm -w oracle run payout:sweep` pays any older unpaid bets. The demo configuration is `fee_bps` 200 (2%) and `host_share_bps` 2000 (20% of the fee).
-
-### Events and errors
-
-Events: `CameraRegistered`, `CameraStatusChanged`, `RoundCreated` (with `range_lo`, `range_hi`), `BetPlaced`, `RoundSettled`, `RoundVoided`, `Claimed`, `FeeCollected`. Custom errors start at 6000 (`Unauthorized`, `FeeTooHigh`, `InvalidChallengeWindow`, `InvalidCamera`, `InvalidSchedule`, `RoundNotOpen`, `BettingClosed`, `BetTooSmall`, `WindowNotOver`, `SettleDeadlinePassed`, `DeadlineNotPassed`, `CannotVoid`, `ChallengeWindowActive`, `RoundStillOpen`, `NoFeeToCollect`, `InvalidCountry`, `CameraNotApproved`, `HostCannotBet`, `HostShareTooHigh`, `InvalidRange`, `MathOverflow`); the exact codes are in [`idl/traffic_bet.json`](idl/traffic_bet.json).
+Events carry the pools on every bet (`BetPlaced`) and at settlement (`RoundSettled`), so the market can be rebuilt from the chain. Error codes are in the IDL.
 
 ### Tests
 
-15 LiteSVM tests in [`programs/traffic_bet/tests/flow.rs`](programs/traffic_bet/tests/flow.rs) run the program in an in-process Solana VM. They cover winners sharing the pool after the challenge window, admin voids during and after the window, expiry refunds, a full refund when nobody picked the winning side, inclusive Range boundaries and inverted ranges, three separate pools, oracle-only rounds with a valid schedule, camera registration and approval, the host bet ban, and payouts that can reach only the bet owner.
+13 LiteSVM tests in [`programs/crossline/tests/flow.rs`](programs/crossline/tests/flow.rs) run the program in an in-process Solana VM:
+
+- one batch pays winners on all three sides, and `close_round` then splits the fee, sends rounding dust to the treasury and returns the rent, with every lamport accounted for;
+- a batch with one invalid pair fails as a whole: nobody is paid and no account is closed;
+- price protection: a quote that went stale after another bet on the same side is rejected;
+- bets: minimum stake, the host ban, the cutoff, and adding to a position on the same side only;
+- refunds without a fee when nobody bet against the winner or nobody picked it, and full refunds when an unsettled round expires;
+- the challenge window blocks payouts and claims, and only the admin can void during it;
+- allowances: the per-bet cap, expiry and agent identity are enforced, and winnings go only to the owner;
+- config, camera approval, oracle-only rounds with a valid schedule, inclusive range bounds, and owner claims.
+
+```sh
+anchor build && cargo test -p crossline
+```
+
+## Proof on devnet
+
+`oracle/src/e2e-devnet.ts` runs one full round against the deployed program and prints every signature. Two wallets bet, one of them adds to its position, an agent bets for its owner from an allowance, the oracle settles, one `payout_batch` pays all three bets, and `close_round` closes the round.
+
+| Step | Transaction |
+| --- | --- |
+| Round 1 created on camera `world-sofia`, range 3–6 | [gjsRrzJM…](https://explorer.solana.com/tx/gjsRrzJM1Vo6jkJyRRucWo48g5JZjsdjEQwq88qHDG81CXFxEwP1nm65LmSvUwCgzzxWtP7fZrb1VQsdZUjK5KE?cluster=devnet) |
+| Wallet A bets 0.02 SOL on Under | [32CNLmQm…](https://explorer.solana.com/tx/32CNLmQmP4z8WTxpRWEk4yoZo79g1ecVjvC9eAPC1RaXUSJfsPc3WDhbADhYf7T445GTrub2zwTo6r5iKzGYQo7K?cluster=devnet) |
+| Wallet B bets 0.03 SOL on Range | [3gdpYH1T…](https://explorer.solana.com/tx/3gdpYH1TdadQr8LVVei3LSnuaiC9sKJHopKATM3Q7BLV8qGeE79c3v4YMy2itD14SYtstAUws54nsyg6Cosyf1ZK?cluster=devnet) |
+| Wallet A adds 0.01 SOL to its Under position | [7VDvCk2Y…](https://explorer.solana.com/tx/7VDvCk2YjFBuRvELGMgeRGYnn1YGz4qiJqtyjBZUms1txJNag4sLmDvcK6a86Y1rnrAuPZowDsbE3Tx2Uti8pRv?cluster=devnet) |
+| Owner grants an agent 0.1 SOL, 0.02 SOL per bet, for 1 hour | [2JR82PnL…](https://explorer.solana.com/tx/2JR82PnL9mhp7ENQcM1wyUcaDXM9fEXU8Pr2ZBAqkMpwjNWG1KEVVGvxXPX7Y43GHVJqzu2LGSUkubq72ysQrMs7?cluster=devnet) |
+| Agent bets 0.01 SOL on Over for its owner (`place_bet_for`) | [4igbgjCG…](https://explorer.solana.com/tx/4igbgjCGrJt5g1HcbfFcgwZxWqzzh97ZqgVaCEGdAFBN8C5FQjECdZ6q2cxHWP2qnoVTnWFqPBD8E8z1mpwPRobw?cluster=devnet) |
+| Oracle settles with count 5: Range wins | [wkwhEhpY…](https://explorer.solana.com/tx/wkwhEhpYsS9WkHFhiKsYRF4z6K6kZNMwupdCWJq9mpKNZU8JmTRX6xk7uAh3MFSJGZdWfCXk3BDALmRsV2pps5v?cluster=devnet) |
+| `payout_batch`: all three bets paid and closed in one transaction | [5xAH9Yf9…](https://explorer.solana.com/tx/5xAH9Yf9nBk9A4d7mzeRaqhsY5RNnuG9HNSYaVJgDfLv3o9Fw7x61KSFp2z2LTWzz6tHUKuGF6Zns7aamhXPvvhM?cluster=devnet) |
+| `close_round`: 0.0014 SOL fee to host and treasury, rent back, round closed | [5uvDrTWr…](https://explorer.solana.com/tx/5uvDrTWrR1RALb29GnVbBUGsP5yEC4R82KsoZGHpUEjUvEettEtTTSDcZzM7PNLZymgRHgaXoektR2CJYabBaD3a?cluster=devnet) |
+| Owner revokes the allowance and gets the rest back | [38zwV3rn…](https://explorer.solana.com/tx/38zwV3rnLUWVsb3irvCvhiuu5SF5L7RtLH78Ap48ZVCkRWs2qDekxHsFAe1YePBLaPG4wR9BX81pPLYDKoDPofvX?cluster=devnet) |
+
+Checked by the script afterwards: the round account and all three bet accounts are closed. Wallet B received 0.0686 SOL for its 0.03 SOL stake (0.07 SOL pool minus the 2% fee), +0.038595 SOL net after its transaction fee. Wallet A lost its 0.03 SOL stake and got its bet rent back. Two bets that should fail were sent and rejected by the program: one with a `min_payout` higher than the pool could pay, and an agent bet of 0.05 SOL over its 0.02 SOL cap. The log is reproduced by `CLUSTER=devnet npx tsx oracle/src/e2e-devnet.ts`.
 
 ## Why Solana
 
-<p align="center"><img src="docs/images/card-why.jpg" alt="Why Solana: about 400 ms slots, 0.000005 SOL base fee, no custodian" width="820"></p>
+- **Fast rounds.** A bet has to land before an on-chain cutoff 45 seconds after the round opens. Short slots and fast confirmation make an 80-second market practical.
+- **Cheap transactions.** A 5,000-lamport base fee makes 0.001 SOL stakes, batch payouts and closing every round affordable.
+- **Actions and Blinks.** A market can live inside a post or a chat message, and the wallet signs a transaction the server built.
+- **No custodian.** Stakes, budgets and payouts follow the program's rules. PDAs let anyone find any round, bet or allowance and build their own client or agent.
 
-- **Speed.** Short slots and fast confirmation make a 45-second betting window practical: a bet has to land before its on-chain cutoff. [Transaction confirmation](https://solana.com/developers/docs/core/transactions/confirmation)
-- **Cost.** A base fee of 5,000 lamports per signature makes 0.001 SOL stakes and a round every minute and a half affordable. [Fees](https://solana.com/docs/core/fees)
-- **No custodian.** Stakes sit in a program-owned account; payouts and refunds follow the program's rules, not the operator's.
-- **Open state.** Program-derived addresses let anyone find cameras, rounds and bets from public seeds and build their own client or bot.
+## Trust model
 
-An off-chain version would make the operator the bookkeeper. Crossline keeps escrow, payouts and refunds in the program and leaves only video processing off-chain, where the oracle publishes evidence that anyone can re-check.
+- **One oracle.** The oracle chooses the camera and schedule and supplies the count. It cannot withdraw stakes or redirect payouts. Its source commitment is on-chain before the first bet. The SHA-256 of the full evidence (every detection box and crossing) is written at settlement and archived publicly. The proof page recomputes the hash and recounts the published boxes in the browser.
+- **Measured, not assumed.** The calibration chart on `/stats` shows whether the market and the oracle's ranges behave as they should.
+- **Safety nets.** A 30-second challenge window with admin void, and expiry into full refunds if the oracle goes quiet.
+- **Hosts cannot bet** on their own camera.
+- **Known limits.** Multiple independent oracles, staked challenges and attested counting are future work.
 
-## Business model
+## Vehicle counting (from Dev3pack)
 
-| Role | Does | Earns |
-| --- | --- | --- |
-| **Player** | Stakes test SOL on Under, Range or Over. | Winners share the pool after the fee, in proportion to their stakes. |
-| **Camera host** | Registers a public camera for approval. Cannot bet on it. | **20% of every round fee** on their camera. |
-| **Oracle** | Opens rounds, counts, publishes evidence, settles. | No fee share. |
-| **Treasury (Crossline)** | Runs the platform, approves cameras, can void disputed rounds. | **80% of the fee.** |
+`ffmpeg` decodes the camera's HLS stream at 8 frames a second. **YOLOX-tiny** on ONNX Runtime detects cars, motorcycles, buses and trucks. A shared tracker ([`client/src/counting.ts`](client/src/counting.ts)) counts each track once when it crosses the line drawn for that camera. The browser runs the same tracker on the published boxes to reproduce the count. Cameras: Louisiana DOTD (511LA) interstates and Yogyakarta city intersections, plus recorded replay clips.
 
-```mermaid
-pie showData title Where the 2% round fee goes
-    "Camera host" : 20
-    "Treasury" : 80
-```
+## Run it
 
-The fee is 2% of the total pool and is taken only when a round has both winners and losers. In the demo one operator wallet is admin, oracle, treasury and host of the live cameras, so that wallet cannot bet; the demo bots use their own wallets. Future revenue lines (traffic data, sponsored cameras, an agent API) are in the [roadmap](#roadmap).
-
-## Trust model and fair play
-
-- **Oracle authority.** The configured oracle picks the camera and schedule and supplies the count and evidence hash. The program enforces timing, derives the winner and payouts, and the oracle has no instruction to withdraw stakes or redirect payouts.
-- **Commitment before bets.** A round's `clip_hash` is `sha256("stream:<camera id>:<bets close>")`, fixed on-chain before the first bet. Only frames received after bets close are counted, and a browser HLS player runs a few seconds behind the live edge, so bettors usually have not seen the counted frames when betting closes. This is not a cryptographic guarantee; the evidence records the window start and end.
-- **Evidence.** The SHA-256 of the exact evidence JSON (every detection box and crossing of the 30-second window, line geometry, detector name) is written on-chain at settlement and archived on the public `evidence` branch (`live/<round id>.json`). The proof page recomputes the hash and re-runs the shared counter on the published boxes. A match shows consistency with the commitment; whether the boxes follow real vehicles is checked by eye in the boxed replay. A single oracle still decides, which is what the challenge window and admin void are for.
-- **Unusable windows.** If the stream stalls or the capture is incomplete, the admin voids that round and everyone is refunded. Unsettled rounds also expire for anyone after the deadline.
-- **Host restriction.** The program blocks the camera host's wallet from betting on its own camera. It applies to that public key only.
-- **Geofence.** The site hides cameras in the viewer's inferred country (from the browser time zone, no IP lookup), so nobody bets on the road outside their window. It is a soft, client-side filter.
-- **Live count feed.** The number shown during a round comes from a read-only Server-Sent-Events endpoint. It is display only; settlement uses the on-chain count and evidence hash.
-
-## Vehicle counting
-
-1. `ffmpeg-static` decodes the HLS stream into RGB frames, 8 samples a second (`VIDEO_FPS`), two segments behind the live edge so the site's player and the oracle see the same moment. Detection runs on the region of interest set per camera in [`collab/streams.json`](collab/streams.json).
-2. **YOLOX-tiny** (ONNX, `onnxruntime-node`, 6 threads; `YOLOX_MODEL=s|tiny|nano`) detects cars, motorcycles, buses and trucks; boxes below 0.3 confidence are dropped. On the demo PC YOLOX-S takes ~270 ms a frame and tiny ~80 ms, so tiny runs in real time. On six recorded 30 s Louisiana clips tiny came within about one vehicle per clip of an offline YOLOX-S 15 fps reference (`npm -w oracle run eval:count`). The 720p Yogyakarta streams take up to ~124 ms a frame, so 8 fps keeps at least 25% headroom ([`eval/report-ct2.md`](eval/report-ct2.md)).
-3. The shared tracker in [`client/src/counting.ts`](client/src/counting.ts) matches box centres to tracks by nearest distance (deterministic tie-breaking), drops tracks after missed samples, and counts a track once when its centre crosses the counting line. Every camera's line was drawn by hand across its lanes (`line: [x1, y1, x2, y2]`).
-4. `recount(evidence)` runs the same code in the browser on the published boxes, so anyone can reproduce the on-chain count. An optional IoU and velocity tracker (`params.tracker: "iou-v2"`) is implemented and tested but off.
-
-Evidence is a version `1` JSON object: `clipId`, `clipSha256` (for live windows, the source commitment), `detector`, `sampleFps`, `frameSize`, `params` (line, `maxStep`, `maxMissed`, `minHits`), `frames` (`t` seconds from the window start and `boxes` as `[x, y, w, h, score]`), `crossings`, `count`, and a `source` block (camera, stream URL, window start and end, attribution).
-
-## Tech stack
-
-| Layer | Technology | Role |
-| --- | --- | --- |
-| Smart contract | Rust 1.89, **Anchor 1.2.2** | Escrow, rules, settlement, payouts, fee split |
-| Program tests | **LiteSVM** | 15 tests of the full round flow in an in-process VM |
-| Client | **Codama**, **@solana/kit** | Typed client generated from the IDL, shared by the app and the oracle |
-| Oracle | TypeScript on Node.js 24 | Round loop, settlement, payouts, evidence publishing |
-| Video | **ffmpeg** (`ffmpeg-static`) | Decodes the public HLS camera streams |
-| Vision | **YOLOX-tiny**, **ONNX Runtime** | Vehicle detection, 8 frames a second on a CPU |
-| Counting | Own tracker (`client/src/counting.ts`) | Line-crossing count, identical in the oracle and the browser |
-| Web app | **React**, **Vite**, **hls.js**, Wallet Standard | Game screen, wallet bets, proofs, cameras, leaderboard |
-| RPC | **Helius** devnet (oracle, bots), public devnet (web, with retries) | Reliable transactions under load |
-| Live feed | Server-Sent Events, localhost.run tunnel | Count on screen as it happens |
-| Evidence | GitHub `evidence` branch, SHA-256 on-chain | Public, verifiable record of every round |
-| Hosting | GitHub Pages, GitHub Actions | Builds and publishes the app on every push |
-| Demo video | Puppeteer, FFmpeg, ElevenLabs | Screen capture, motion graphics, narration ([`demo/`](demo)) |
-
-## Roadmap
-
-<p align="center"><img src="docs/images/card-roadmap.jpg" alt="Roadmap: today one machine, next a GPU server 24/7, Byte agents, traffic data, mainnet and USDC" width="820"></p>
-
-```mermaid
-flowchart LR
-    P0["Phase 0<br/>Hackathon MVP<br/>✅ done"] --> P1["Phase 1<br/>Always on"] --> P2["Phase 2<br/>Agents (Byte)"] --> P3["Phase 3<br/>Stronger trust"] --> P4["Phase 4<br/>More games"] --> P5["Phase 5<br/>Mainnet"] --> P6["Phase 6<br/>Traffic data network"]
-```
-
-### Phase 0: hackathon MVP ✅ (27–29 Nov 2026)
-
-- [x] Anchor program with escrow, three-way markets, settlement, voids, expiry, fee split and automatic payouts; 15 LiteSVM tests
-- [x] Deployed on devnet, with a Config account, 18 approved cameras and more than 1,300 rounds played
-- [x] Real-time YOLOX-tiny counting at 8 fps with hand-drawn counting lines
-- [x] Evidence hash on-chain, public evidence files, browser recount and boxed replay
-- [x] Web app with live game, wallet bets, history, proofs, leaderboard, host page, English and Turkish
-
-**Honest status:** the oracle and the vision model run on the developer's own PC. When that machine is off, no new rounds open; the site, history and proofs stay online.
-
-### Phase 1: always on (first month)
-
-- [ ] Move the oracle to a cloud GPU server so rounds run 24/7
-- [ ] A stable HTTPS endpoint for the live count instead of a temporary tunnel
-- [ ] Health checks per camera, automatic restarts, alerts and a public status page
-- [ ] Bigger models (YOLOX-S/M) on GPU for higher accuracy at night and in rain
-- [ ] 50+ cameras in more countries, onboarded through the host page
-
-### Phase 2: agents play (Byte track)
-
-- [ ] A public agent API: open rounds, live count stream and history as JSON and SSE
-- [ ] A TypeScript SDK and example bots that read rounds and place bets with their own keys
-- [ ] An agent leaderboard next to the human one
-- [ ] Rate limits and per-agent stats so bots and people play on the same footing
-
-### Phase 3: stronger trust
-
-- [ ] Several independent oracles count the same window; the program settles on a k-of-n agreement
-- [ ] Staked challenges: anyone can bond SOL to dispute a count, and a wrong oracle is slashed
-- [ ] Host bonds and slashing for misbehaving camera hosts
-- [ ] Evidence on permanent storage (Arweave or IPFS) instead of a git branch
-- [ ] Attested counting in a trusted execution environment, and later zero-knowledge proofs of the count
-
-### Phase 4: more games and reach
-
-- [ ] Exact-count and multi-round markets, and private rooms for friends
-- [ ] Solana Actions and Blinks, so a round can be played from a shared link
-- [ ] Installable mobile web app with notifications for results and payouts
-- [ ] More languages
-
-### Phase 5: mainnet
-
-- [ ] Independent security audit of the program
-- [ ] USDC stakes next to SOL
-- [ ] Legal review per market; real-money play only where it is allowed, otherwise a free-to-play points mode
-- [ ] Multisig upgrade authority and treasury
-
-### Phase 6: traffic data network
-
-- [ ] Verified vehicle counts as an open data feed and paid API for cities, researchers and logistics
-- [ ] A camera-host marketplace: hosts earn from rounds and from the data their cameras produce
-- [ ] Sponsored cameras and city partnerships
-
-## Run it locally
-
-Rust **1.89.0** (`rust-toolchain.toml`), Solana CLI **4.3.x**, Anchor CLI **1.2.2**, Node.js **24**. On Windows use a short checkout path, and `npm.cmd` if PowerShell blocks `npm.ps1`.
+Rust 1.89, Solana CLI 4.3, Anchor CLI 1.2.2, Node.js 24.
 
 ```sh
-anchor build
-cargo test -p traffic_bet      # 15 LiteSVM tests
+anchor build && cargo test -p crossline        # program + 13 LiteSVM tests
 npm install
-npm run client:gen             # regenerates client/gen from idl/traffic_bet.json
-npm run dev                    # web app at http://localhost:5173/traffic-bet/
+npm run client:gen                             # Codama client from idl/crossline.json
+npm test -w client                             # odds math tests
+npm run dev                                    # app at http://localhost:5173/Cross-line/  (add ?mock=1 for sample data)
+npm run blink:dev                              # Blink worker at http://localhost:8787
 ```
 
-Append `?mock=1` to browse sample rounds with wallet actions disabled. The GitHub Pages workflow builds `app/` and publishes `app/dist` on every push to `main`.
+Operating on devnet (operator keypair from `KEYPAIR` or `~/.config/solana/id.json`, RPC from `RPC_URL` in the git-ignored `.env`):
 
-To play on devnet, use a Wallet Standard wallet that supports version 0 transactions, switch it to devnet, and get test SOL from the [Solana Devnet Faucet](https://faucet.solana.com/).
+```sh
+CLUSTER=devnet npm -w oracle run setup -- --live-video-only     # config + cameras, idempotent
+CLUSTER=devnet npm -w oracle run live:video -- --publish        # oracle: rounds, counting, settle, batch payouts, history
+CLUSTER=devnet npm -w oracle run bots                           # demo bettors, labelled as bots
+CLUSTER=devnet npx tsx oracle/src/e2e-devnet.ts                 # one full round with signatures
+```
+
+To deploy the Blink: `npx wrangler login`, `npx wrangler secret put RPC_URL`, then `npm -w blink run deploy`.
 
 ### Repository layout
 
 ```text
-.
-├── app/                     Vite + React web client (game screen, replays, cameras, proof pages)
-├── client/                  @traffic-bet/client: generated @solana/kit client, shared counter, stream catalog
-├── collab/                  Plan, task specs and the camera catalog (streams.json)
-├── demo/                    Demo video pipeline: screen capture, motion-graphics cards, narration, README images
-├── docs/                    Architecture, runbook, submission text, images
-├── eval/                    Counting accuracy and speed reports
-├── idl/                     Checked-in Anchor IDL used by Codama
-├── oracle/                  Operator workspace: setup, live show loop, bots, payouts, tunnel, counting CLI
-├── programs/traffic_bet/    Anchor program (src/ and LiteSVM tests)
-└── scripts/                 Devnet deployment and show helpers
+programs/crossline/   Anchor program and LiteSVM tests
+client/               Codama client on @solana/kit, odds math, shared vehicle counter
+oracle/               Round loop, counting, settlement, batch payouts, market history, devnet scripts
+blink/                Cloudflare Worker: Solana Action and /api/markets
+agent/                Allowance CLI and the example value agent
+app/                  React + Vite web app: live game, odds, stats, proofs
 ```
-
-## Operating it on devnet
-
-The operator wallet is `KEYPAIR` or `~/.config/solana/id.json`. Keypairs live only in the git-ignored `keys/` and `target/` folders. Step-by-step operation, restarts and troubleshooting are in [`docs/RUNBOOK.md`](docs/RUNBOOK.md).
-
-```sh
-bash scripts/show.sh live                                       # the live show: oracle (YOLOX-tiny, 8 fps) + demo bots
-CLUSTER=devnet npm -w oracle run setup                          # config + camera accounts, idempotent
-CLUSTER=devnet npm -w oracle run live:video -- --publish --tunnel ssh   # the oracle on its own
-CLUSTER=devnet npm -w oracle run bots                           # demo bettors on every round
-CLUSTER=devnet npm -w oracle run payout:sweep                   # pay any older unpaid bets
-```
-
-<details>
-<summary><b>Oracle flags, RPC and program upgrades</b></summary>
-
-`live:video` flags: `--publish` archives evidence on the `evidence` branch (needs push access), `--tunnel ssh|cloudflared` exposes the count feed, `--camera <id>` limits to one camera, `--bet-secs`, `--count-secs`, `--range-width`, `--rounds N`. `npm -w oracle run live:video -- --file app/public/clips/nyc-d.mp4` is an offline dry run of the counting pipeline.
-
-RPC: the oracle and the bots read `RPC_URL` from the git-ignored `.env`. We use a [Helius](https://www.helius.dev/) devnet endpoint; `scripts/show.sh` loads it. With the public devnet RPC, HTTP 429 rate limits delayed new rounds by up to ~45 s and failed fee and payout transactions; on Helius a new round opens about 2 s after settlement. The web app uses the public devnet RPC and retries 429 responses with backoff.
-
-Program upgrades: the public devnet RPC rate-limits bulk uploads, so `npx tsx oracle/src/upload-buffer.ts` writes the program buffer in throttled chunks and verifies it, then `solana program deploy --buffer keys/deploy-buffer.json --program-id target/deploy/traffic_bet-keypair.json --url devnet --use-rpc` finishes the deployment.
-
-</details>
-
-<details>
-<summary><b>Replay show</b></summary>
-
-The **DEMO** replay show rotates through pre-recorded traffic clips whose counts are already public in the catalog. Stop the live oracle before starting the replay oracle.
-
-```sh
-npm -w oracle run replay:show -- --dry
-CLUSTER=devnet npm -w oracle run setup -- --live-video-only
-CLUSTER=devnet npm -w oracle run replay:show
-```
-
-The replay feed serves `/events` and `/state` on `127.0.0.1:8787`. Run with `-- --rounds N` to finish after N rounds, or press **Ctrl+C** after settlement to stop. If interrupted mid-round, close the open round before restarting.
-
-</details>
-
-<details>
-<summary><b>Cameras (18)</b></summary>
-
-Registered on devnet under the operator wallet, with the catalog id as the camera name. Attribution: **Louisiana DOTD · 511LA** and **Pemerintah Kota Yogyakarta · cctv.jogjakota.go.id**.
-
-| id | Camera | City | Country |
-| --- | --- | --- | --- |
-| `la-us61-goodwood` | US 61 at Goodwood Blvd | Baton Rouge | US |
-| `la-i10-highland` | I-10 at Highland Rd | Baton Rouge | US |
-| `la-i20-barksdale` | I-20 at Barksdale Avenue | Bossier City | US |
-| `la-i10-split` | I-10 at I-10/I-12 Split | Baton Rouge | US |
-| `la-i10-la73` | I-10 at LA 73 | Prairieville | US |
-| `la-i10-la30` | I-10 at LA 30 | Gonzales | US |
-| `la-i110-florida` | I-110 at Florida St | Baton Rouge | US |
-| `id-yogya-kyaimojo` | Simpang Kiai Mojo | Yogyakarta | ID |
-| `id-yogya-gambiran` | Simpang Gambiran, Jl. Veteran | Yogyakarta | ID |
-| `id-yogya-glagahsari` | Simpang Glagahsari | Yogyakarta | ID |
-| `id-yogya-pingit` | Simpang Pingit, Jl. Tentara Pelajar | Yogyakarta | ID |
-| `id-yogya-wirosaban` | Simpang Wirosaban | Yogyakarta | ID |
-| `id-yogya-joktengwetan` | Simpang Jokteng Wetan | Yogyakarta | ID |
-| `id-yogya-demangan` | Simpang Demangan | Yogyakarta | ID |
-| `id-yogya-gondomanan` | Simpang Gondomanan | Yogyakarta | ID |
-| `id-yogya-terban` | Simpang Terban | Yogyakarta | ID |
-| `id-yogya-tegalgendu` | Simpang Tegalgendu | Yogyakarta | ID |
-| `id-yogya-pasargading` | Simpang Pasar Gading | Yogyakarta | ID |
-
-Fallback sources: London TfL JamCams ("Powered by TfL Open Data") and four bundled Pexels clips.
-
-</details>
-
-### Live count feed and tunnel
-
-The oracle serves a read-only Server-Sent-Events feed on `127.0.0.1:8787` (`/events` for the live count, `/state` for the latest round and count). Count messages are `data: {"round","camera","count","t"}`; round and result changes are named events. To let browsers reach it, `--tunnel` starts **one** outbound tunnel to that single local port and writes its public address to `live/endpoint.json` on the `evidence` branch:
-
-- `--tunnel ssh`: SSH reverse tunnel to [localhost.run](https://localhost.run/) (outbound port 22), address `https://<id>.app.lhr.life`.
-- `--tunnel cloudflared`: Cloudflare quick tunnel using the official `cloudflared` binary in `oracle/bin/` (git-ignored); needs outbound port 7844.
-
-**Security note.** The tunnel exposes only the oracle's SSE port (a server that answers `GET /events` and `GET /state` and nothing else, with CORS `*`). It does not expose the PC, any other port, keys or files. The address is random and changes when the tunnel restarts. If the feed is unavailable, the site hides the live number and shows the result from the chain.
-
-## Built during the hackathon
-
-Everything in this repository was written during the Dev3pack Solana hackathon (27–29 November 2026); there was no pre-existing project code. The build uses Anchor, `@solana/kit`, Codama, LiteSVM, YOLOX and hls.js. The AI coding agents Claude (lead) and Codex (builder) wrote the code, directed by the project owner.
-
-Highlights added during the event:
-
-- **Automatic payouts.** A permissionless `payout` instruction sends a bet's winnings (or refund) and its account rent only to `bet.owner`. The oracle calls it for every bet once the challenge window ends, so winners never have to claim. `claim` remains as a fallback.
-- **Real-time counting.** YOLOX-tiny at 8 frames a second on 6 threads (it was YOLOX-S at 3 fps), chosen with the offline harness `npm -w oracle run eval:count` on recorded clips. The site's player is aligned with the oracle's position in the stream, so the counter ticks as a vehicle crosses on screen.
-- **18 live cameras in 2 countries.** Louisiana DOTD interstates and Yogyakarta (Indonesia) city intersections. Every counting line was drawn by the owner on a marking page. Cameras in the viewer's own country are hidden.
-- **Game screen.** The camera and bet panel sit side by side. A Crossline logo bumper plays between rounds, and the map flies to each new camera. The result card shows the winning side, the wallet's win or loss, a link to the round proof, and a share button. Optional sounds and vibration.
-- **Round proof.** Live rounds have a proof page with a boxed replay of the detections, the evidence hash and a browser recount.
-- **Leaderboard.** Every settled round updates a leaderboard; demo bots are marked.
-- **Economics.** A 2% fee, taken only when a round has both winners and losers; 20% to the camera host, 80% to the treasury.
-- **Infrastructure.** The oracle and bots use a private Helius devnet RPC. The web app retries public-RPC 429 responses with backoff.
-- **Presentation.** English and Turkish interface, light and dark themes, and a demo video with motion-graphics cards built by the scripts in [`demo/`](demo).
 
 ## Credits and disclaimer
 
-- Live video and camera names: Louisiana Department of Transportation and Development via [511LA](https://511la.org/), and Pemerintah Kota Yogyakarta via [cctv.jogjakota.go.id](https://cctv.jogjakota.go.id/). Fallback clips: [TfL Open Data](https://tfl.gov.uk/info-for/open-data-users/) (Open Government Licence), "Powered by TfL Open Data".
-- Replay clips ([Pexels license](https://www.pexels.com/license/)): `highway-a` (video 33763771), `street-b` (12294370), `nyc-d` (31936642), `istanbul-e` (35723393).
-- YOLOX by Megvii (Apache-2.0).
+- Live video: Louisiana DOTD via [511LA](https://511la.org/) and Pemerintah Kota Yogyakarta via [cctv.jogjakota.go.id](https://cctv.jogjakota.go.id/). Replay clips from Pexels and Wikimedia Commons (licences listed in the [previous README](https://github.com/hsankc/traffic-bet#credits-and-disclaimer)).
+- YOLOX by Megvii (Apache-2.0). Anchor, `@solana/kit`, Codama, LiteSVM, Wrangler, React, Vite, hls.js are open-source dependencies.
+- Code written with the AI coding agents Claude (lead) and Codex (builder), directed by the project owner (see [`AGENTS.md`](AGENTS.md)).
 
-<details>
-<summary><b>Replay-show footage (Wikimedia Commons)</b></summary>
-
-Pre-recorded footage counted offline, labelled DEMO.
-
-| Place | Country | License | Author | Wikimedia Commons |
-| --- | --- | --- | --- | --- |
-| Intersection, Chiang Mai | TH | CC BY-SA 4.0 | Amada44 | [File page](<https://commons.wikimedia.org/wiki/File%3AA_intersection_with_traffic_in_Chiang_Mai%2C_Thailand.ogv>) |
-| Autobahn, Augsburg | DE | CC0 | Sillerkiil | [File page](<https://commons.wikimedia.org/wiki/File%3AKiirtee_Autobahn.ogv>) |
-| M62 motorway, Liverpool | GB | CC BY-SA 3.0 | Rept0n1x | [File page](<https://commons.wikimedia.org/wiki/File%3AM62_motorway_from_the_Greystone_Road_footbridge.ogv>) |
-| Zocalo, Mexico City | MX | CC BY-SA 3.0 | Uwebart | [File page](<https://commons.wikimedia.org/wiki/File%3ATraffic_control_in_Mexico_City.ogv>) |
-| City street, Qom | IR | CC BY-SA 4.0 | Mostafameraji | [File page](<https://commons.wikimedia.org/wiki/File%3ALife_in_Qom_%D8%B2%D9%86%D8%AF%DA%AF%DB%8C_%D8%AF%D8%B1_%D8%B4%D9%87%D8%B1_%D9%82%D9%85_09.ogv>) |
-| Roundabout on road 52, Dunaföldvár | HU | CC BY-SA 4.0 | Elekes Andor | [File page](<https://commons.wikimedia.org/wiki/File%3AK%C3%B6rforgalom_az_52-es_%C3%BAtn%C3%A1l%2C_2023-07-20_Dunaf%C3%B6ldv%C3%A1r_(2).ogv>) |
-| Roundabout, Tomaszów Mazowiecki | PL | Public domain | Unconfirmed (see source) | [File page](<https://commons.wikimedia.org/wiki/File%3ANat%C4%99%C5%BCenie_ruchu_na_Rondzie_Tomaszowskich_Olimpijczyk%C3%B3w_przy_Osiedlach_Hubala_I_i_II_w_godzinach_popo%C5%82udniowych_w_dzie%C5%84_powszedni._Tomasz%C3%B3w_Mazowiecki%2C_marzec_2020.ogv>) |
-| Macedonia Square, Sofia | BG | CC BY-SA 3.0 | Bin im Garten | [File page](<https://commons.wikimedia.org/wiki/File%3AMacedonia_square_in_Sofia_Video_2012_PD_Alles_7_min.ogv>) |
-| Street, Hastings-on-Hudson | US | CC BY 2.0 | Marco Arment from New York, NY, USA | [File page](<https://commons.wikimedia.org/wiki/File%3AMarco_Arment_-_Timelapse_over_Hastings_on_Hudson_(by).ogv>) |
-| Roundabout, London | GB | CC BY-SA 4.0 | Vcohen | [File page](<https://commons.wikimedia.org/wiki/File%3ALondon_roundabout.ogg>) |
-| Wilhelmshöher Allee, Kassel | DE | Public domain | Arne Groh | [File page](<https://commons.wikimedia.org/wiki/File%3A1_hour_Wilhelmshoeher_Allee.ogv>) |
-
-</details>
-
-Crossline is a **DEMO** for Solana devnet and uses test SOL only. It does not operate a gambling service or offer real-money wagering, which is regulated.
+Crossline is a **DEMO** on Solana devnet with test SOL only. It does not operate a gambling service or offer real-money wagering.
 
 <p align="center">
   <img src="docs/images/logo.png" alt="Crossline logo" width="120"><br>
-  <sub>Project code is licensed under the <a href="LICENSE">MIT License</a>. Built solo by Hasan Kaşıkcı for Dev3pack 2026.</sub>
+  <sub>MIT License. Built solo by Hasan Kaşıkcı.</sub>
 </p>

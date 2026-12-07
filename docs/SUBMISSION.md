@@ -1,52 +1,53 @@
-# Crossline hackathon submission
+# Crossline: submission text (Solana Perps and Prediction Markets)
 
 ## Project name
 
 Crossline
 
-## One-liner (100 characters or fewer)
+## One-liner
 
-Predict live traffic counts with test SOL on Solana devnet.
+A prediction market on live real-world counts, with live odds, open data, bets from a link and agents with on-chain budgets.
 
-## Short description (300 characters or fewer)
+## Short description
 
-Crossline runs one round at a time on a live Louisiana traffic camera. Players stake test SOL on Under, Range, or Over and watch the vehicle count. A Solana devnet program holds stakes and settles each round using the oracle's count and evidence hash.
+Every 80 seconds a public traffic camera becomes a three-way market: how many vehicles will cross the line? Stakes sit in a Solana program, a vision oracle settles with an evidence hash, and one transaction pays every winner. Bet from the web app, from a Blink in a post, or through an agent with a capped budget.
 
 ## Long description
 
-Crossline is a Solana devnet demo that runs one global round at a time, roughly every 54 seconds. The oracle picks a Louisiana DOTD traffic camera at random, avoiding consecutive rounds on the same camera. Before betting opens, it posts a schedule, a vehicle-count range based on recent counts for that camera, and a commitment to the camera ID and betting cutoff.
+Crossline runs short, fast parimutuel markets on events that can be counted in the real world. Today the event is traffic. A round opens on a public camera with a range `lo–hi` set from that camera's history. Players bet Under, Range or Over for 45 seconds. A computer-vision oracle (YOLOX on the live stream) counts the vehicles that cross a line during the next 30 seconds. It then writes the count and the SHA-256 of the full evidence on-chain. After a 30-second challenge window, the program pays every bet in batches and closes the round.
 
-Players connect Phantom on devnet and stake test SOL on Under, Range, or Over. Under wins below the range, Range includes both endpoints, and Over wins above it. Each wallet can bet once per round. The program holds stakes in the round account.
+For this hackathon the program was rewritten from scratch, and four pieces were added around it.
 
-After betting closes, the oracle samples 30 seconds of live video. YOLOX detects vehicles, and a shared tracker counts crossings of an angled segment configured for the camera. A tunneled Server-Sent Events feed updates the live count. Demo bots use separate devnet wallets to place small bets and claim after rounds settle. At settlement, the oracle submits the final count and evidence hash, and the program derives the winning outcome. Winners can claim after the challenge window. The camera host receives half of any round fee and cannot bet on its own camera.
+- **Market mechanics in the program.** `payout_batch` pays many bets in one atomic transaction. `close_round` splits the fee, sweeps the rounding dust and returns the rent. Every bet carries `min_payout`, so a quote you saw cannot silently get worse before your bet lands. Wallets can add to a position.
+- **Live odds.** Every side shows its implied probability and multiplier. The quote uses the same integer math as the program.
+- **Bet from a link.** A Cloudflare Worker serves the current round as a Solana Action, so a post on X or a Telegram message becomes a market card that a wallet can sign.
+- **Open data.** Every resolved market (range, count, winner, pools) is published as JSON. A stats page shows calibration, so the market's prices and the oracle's ranges can be checked against what happened.
+- **Agents with budgets.** An owner locks SOL in an `Allowance` with a per-bet cap and an expiry. An agent key bets from it, the position and the winnings stay with the owner, and the owner can revoke at any time. An example agent trades with a value model built on the open data.
 
-On the Round proof page, the browser recomputes the source commitment and the hash of the archived detection evidence, then recounts crossings from the published boxes. These comparisons check consistency with the on-chain record. The count still depends on the oracle and detector. The game uses test SOL only.
+## What was built during this hackathon
 
-## Tech stack
+Crossline was first built at Dev3pack (27–29 November 2026), in github.com/hsankc/traffic-bet. The new repository starts with one import commit of that code. Everything after it was built for this hackathon:
 
-- TypeScript, React, Vite, and CSS for the web app.
-- Anchor v1 and Rust for the Solana program, with LiteSVM for program tests.
-- `@solana/kit` 8 and Codama-generated client bindings.
-- Phantom via Wallet Standard for devnet wallet connection.
-- Node.js and TypeScript for oracle and demo bot scripts.
-- Louisiana DOTD public HLS streams via 511LA, with hls.js for playback.
-- FFmpeg sampling, YOLOX-tiny (8 fps, real time) with ONNX Runtime for detection, and a shared TypeScript tracker.
-- A read-only Server-Sent Events feed through a localhost.run SSH tunnel and a public Git evidence archive.
+- the `crossline` program, rewritten with a new ID, and 13 LiteSVM tests;
+- the odds module and price protection;
+- the Blink worker and the `/api/markets` endpoint;
+- market history publishing and the stats page;
+- allowances, the agent and its model;
+- moving the oracle to batch payouts and round closing.
+
+The vision pipeline, the cameras and most of the web app come from Dev3pack.
 
 ## Solana usage
 
-The Anchor program escrows test SOL in the round account and records cameras, rounds, and bets in program-derived accounts. It enforces the betting cutoff, host restriction, and settlement windows, derives the winning outcome, and releases payouts, refunds, and fee shares under its instruction rules. The client reads public accounts and submits wallet-signed transactions. The devnet program ID is `DMJqUqf5cNcBFrUyzACK32mkox8pwVFesrxSZk9MtC3D`.
-
-## What was built during the hackathon
-
-During the Dev3pack Solana hackathon on 27–29 November 2026, the team built the Crossline web app, the Anchor program and devnet deployment, the Codama client, and the Louisiana live-camera integration. The build includes the oracle and demo bots, live counts and camera transitions, browser replays and evidence recounts, the Round proof page, and camera registration.
+Program-owned escrow for every stake and every agent budget. PDAs for config, cameras, rounds, bets and allowances. On-chain clock for cutoffs and deadlines. Atomic batch payouts. Account closing so no rent stays locked. Solana Actions for bets from social posts. `@solana/kit` and a Codama-generated client are shared by the app, oracle, Blink and agent.
 
 ## Links
 
-- [Repository](https://github.com/hsankc/traffic-bet)
-- [Live app](https://hsankc.github.io/traffic-bet/)
-- [Program on Solana Explorer (devnet)](https://explorer.solana.com/address/DMJqUqf5cNcBFrUyzACK32mkox8pwVFesrxSZk9MtC3D?cluster=devnet)
+- Repository: https://github.com/hsankc/Cross-line
+- Live app: https://hsankc.github.io/Cross-line/
+- Program (devnet): https://explorer.solana.com/address/B6hniv7UgqUtVRVRqrm1dsp6ZRrohoVdGg1z9BUPDKo5?cluster=devnet
+- Previous version (Dev3pack): https://github.com/hsankc/traffic-bet
 
 ## Team
 
-Hasan Kaşıkcı (solo). Built with Claude Code and Codex as coding agents (see AGENTS.md).
+Hasan Kaşıkcı (solo). Code written with Claude Code and Codex as coding agents (see AGENTS.md).
