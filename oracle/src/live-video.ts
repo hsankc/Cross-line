@@ -129,7 +129,7 @@ function startSshTunnel() {
 function startTunnel() {
   const binary = process.env.CLOUDFLARED ?? fileURLToPath(new URL('../bin/cloudflared.exe', import.meta.url));
   const launch = () => {
-    const child = spawn(binary, ['tunnel', '--no-autoupdate', '--protocol', 'http2', '--url', `http://127.0.0.1:${PORT}`], { stdio: ['ignore', 'ignore', 'pipe'] });
+    const child = spawn(binary, ['tunnel', '--no-autoupdate', '--protocol', 'http2', '--edge-ip-version', '4', '--url', `http://127.0.0.1:${PORT}`], { stdio: ['ignore', 'ignore', 'pipe'] });
     let announced = false;
     let buffer = '';
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
