@@ -132,7 +132,7 @@ The program checks that each bet is at most `per_bet_cap`, that the allowance ha
 
 Owners can grant, top up and revoke budgets from the **`/agents` page** with their wallet, or from the CLI below.
 
-[`agent/agent.ts`](agent/agent.ts) is an example agent. For the open round it estimates P(Under / Range / Over) from the open market history. It takes the camera's last 6 counts against this round's range and blends them with the win rates of past markets, which corrects for the Under bias above. It compares that with the pool's price and, if one side's expected value clears 10%, bets a quarter-Kelly stake with price protection. Every decision is logged with the model's numbers. The model is in [`agent/model.ts`](agent/model.ts) and has tests.
+[`agent/agent.ts`](agent/agent.ts) is an example agent. For the open round it estimates P(Under / Range / Over) from the open market history. It takes the camera's last 6 counts against this round's range and blends them with the win rates of past markets, which corrects for the Under bias above. It compares that with the pool's price and, if one side's expected value clears 10%, bets a quarter-Kelly stake with price protection. It reads the Dev3pack archive first and the live history after it. Every decision is logged with the model's numbers. The model is in [`agent/model.ts`](agent/model.ts) and has tests.
 
 **Backtest on the Dev3pack archive** ([`agent/backtest.ts`](agent/backtest.ts)). Rounds are replayed in the order they closed. At each round the model sees only earlier rounds and decides on the pools at close, and its stake joins the pool before the program's payout math is applied:
 

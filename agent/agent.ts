@@ -8,7 +8,7 @@
 // (public market history), compare with the price the pool offers, and bet a quarter-Kelly
 // stake on the side with the best edge, with the same 10% price protection as the web app.
 //
-// Usage: npx tsx agent/agent.ts --owner <owner address> [--agent keys/agent.json] [--min-edge 0.1] [--once]
+// Usage: npx tsx agent/agent.ts --owner <owner address> [--agent keys/agent.json] [--min-edge 0.1] [--archive <file>|none] [--once]
 import { readFileSync } from 'node:fs';
 import { address, createClient, type Address } from '@solana/kit';
 import { solanaRpc } from '@solana/kit-plugin-rpc';
@@ -26,6 +26,8 @@ const arg = (name: string, fallback?: string) => {
 };
 const HISTORY_URL = arg('history', 'https://raw.githubusercontent.com/hsankc/Cross-line/evidence/market/history.json')!;
 const MIN_EDGE = Number(arg('min-edge', '0.1'));
+/** Older markets read first (the Dev3pack archive); `--archive none` turns it off. */
+const ARCHIVE = arg('archive', 'app/public/data/dev3pack-rounds.json')!;
 const ONCE = process.argv.includes('--once');
 const SIDE: Record<string, Side> = { under: Side.Under, range: Side.Range, over: Side.Over };
 const confirmed = { commitment: 'confirmed' } as const;
@@ -54,14 +56,22 @@ const [configPda] = await findConfigPda();
 const [allowancePda] = await findAllowancePda({ owner, agent: agent.payer.address });
 log(`agent ${agent.payer.address} for owner ${owner}`);
 
-let history: PastRound[] = [];
+let archive: PastRound[] = [];
+if (ARCHIVE !== 'none') {
+  try {
+    archive = (JSON.parse(readFileSync(ARCHIVE, 'utf8')) as { rounds: (PastRound & { closedAt: number })[] }).rounds
+      .sort((a, b) => a.closedAt - b.closedAt);
+    log(`archive: ${archive.length} older markets from ${ARCHIVE}`);
+  } catch { log(`archive ${ARCHIVE} not found; live history only`); }
+}
+let history: PastRound[] = archive;
 let historyAt = 0;
 async function loadHistory() {
   if (Date.now() - historyAt < 60_000) return;
   historyAt = Date.now();
   try {
     const res = await fetch(HISTORY_URL, { cache: 'no-store' });
-    if (res.ok) history = ((await res.json()) as { rounds: PastRound[] }).rounds;
+    if (res.ok) history = [...archive, ...((await res.json()) as { rounds: PastRound[] }).rounds];
   } catch { /* keep the last copy */ }
 }
 
