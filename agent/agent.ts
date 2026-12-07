@@ -29,6 +29,21 @@ const MIN_EDGE = Number(arg('min-edge', '0.1'));
 /** Older markets read first (the Dev3pack archive); `--archive none` turns it off. */
 const ARCHIVE = arg('archive', 'app/public/data/dev3pack-rounds.json')!;
 const ONCE = process.argv.includes('--once');
+/** Seconds before betting closes when the agent may bet: late enough that the pool says something, early enough for a slow link. */
+const BET_FROM = BigInt(arg('bet-from', '28')!);
+const BET_UNTIL = BigInt(arg('bet-until', '8')!);
+
+/** The program's error name from a failed send (Anchor logs "Error Code: X"), else the start of the message. */
+function reason(error: unknown) {
+  const seen = new Set<unknown>();
+  for (let e: unknown = error; e && !seen.has(e); e = (e as { cause?: unknown }).cause) {
+    seen.add(e);
+    const text = JSON.stringify((e as { context?: unknown }).context ?? {}) + String((e as Error).message ?? '');
+    const code = /Error Code: (\w+)/.exec(text)?.[1] ?? /custom program error: (0x[0-9a-f]+)/i.exec(text)?.[1];
+    if (code) return code;
+  }
+  return (error as Error).message.slice(0, 140);
+}
 const SIDE: Record<string, Side> = { under: Side.Under, range: Side.Range, over: Side.Over };
 const confirmed = { commitment: 'confirmed' } as const;
 const sol = (l: bigint) => (Number(l) / 1e9).toFixed(4);
@@ -93,9 +108,9 @@ async function tick() {
   const round = await fetchMaybeRound(agent.rpc, roundAddress, confirmed);
   if (!round.exists) return;
   const r: Round = round.data;
-  if (done.has(r.id) || r.status !== RoundStatus.Open || now >= r.betsCloseAt - 6n) return;
+  if (done.has(r.id) || r.status !== RoundStatus.Open || now >= r.betsCloseAt - BET_UNTIL) return;
   // Bet late in the window: the pool says more, and fewer bets can move the price after us.
-  if (r.betsCloseAt - now > 18n) return;
+  if (r.betsCloseAt - now > BET_FROM) return;
   done.add(r.id);
 
   const [betPda] = await findBetPda({ round: roundAddress, owner });
@@ -124,7 +139,7 @@ async function tick() {
     const sent = await agent.sendTransaction([ix]);
     log(`round ${r.id}: placed for ${owner.slice(0, 4)}… tx ${sent.context.signature}`);
   } catch (error) {
-    log(`round ${r.id}: bet failed (${(error as Error).message.slice(0, 140)})`);
+    log(`round ${r.id}: bet failed (${reason(error)}), ${Number(r.betsCloseAt) - Math.floor(Date.now() / 1000)} s before close`);
   }
 }
 
