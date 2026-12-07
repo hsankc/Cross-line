@@ -19,7 +19,7 @@ import {
 import type { Address } from '@solana/kit';
 import { streamCommitment, trafficStreams, type StreamZone, type TrafficStream } from '../../client/src/live-video.ts';
 import { connect, nowSecs, numArg, retry, sleep } from './chain.ts';
-import { closeOldRounds, finishRound } from './finish.ts';
+import { closeOldRounds, finishAgain, finishRound } from './finish.ts';
 import { isDarkAt, meanLuminance, NIGHT_LUMA, NightDetector } from './detect-night.ts';
 import { createYoloxDetector, yoloxDetectorName } from './detect-yolox.ts';
 import type { Frame } from './frames.ts';
@@ -399,7 +399,7 @@ async function runShow(streams: TrafficStream[]) {
   async function collectDue() {
     for (const entry of [...feeQueue]) {
       const result = await finishRound(client, entry.round, log, false);
-      if (result !== 'not-due') feeQueue.splice(feeQueue.indexOf(entry), 1);
+      if (!finishAgain(result)) feeQueue.splice(feeQueue.indexOf(entry), 1);
     }
     if (nowSecs() - lastCloseSweep >= 60) {
       lastCloseSweep = nowSecs();

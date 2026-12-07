@@ -228,8 +228,9 @@ export default {
         return json({ type: 'transaction', transaction: result.transaction, message: result.message });
       }
       if (url.pathname === '/' || url.pathname === '/bet') {
-        // Browsers opening the link land on the Blink rendered by dial.to.
-        return Response.redirect(`https://dial.to/?action=solana-action:${encodeURIComponent(`${origin}/api/actions/bet`)}&cluster=devnet`, 302);
+        // Browsers opening the link land on the web app's Blink page, which renders this Action.
+        void origin;
+        return Response.redirect(`${env.SITE_URL || 'https://hsankc.github.io/Cross-line/'}#/blink`, 302);
       }
       return json({ message: 'Not found' }, 404);
     } catch (error) {

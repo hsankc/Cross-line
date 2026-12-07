@@ -11,7 +11,16 @@ const confirmed = { commitment: 'confirmed' } as const;
 /** (bet, owner) pairs per `payout_batch` transaction; 8 pairs keep it well under the size limit. */
 const BATCH = 8;
 
-export type FinishResult = 'not-due' | 'gone' | 'paid' | 'closed';
+/** `unpaid`: some bets are still open after this pass; call again later. */
+export type FinishResult = 'not-due' | 'unpaid' | 'gone' | 'paid' | 'closed';
+
+/** Keep a round queued for another finishRound pass. */
+export const finishAgain = (result: FinishResult) => result === 'not-due' || result === 'unpaid';
+
+const errorText = (error: unknown) => {
+  const { message = '', cause } = error as { message?: string; cause?: { message?: string } };
+  return `${message.replace(/\([1-9A-HJ-NP-Za-km-z]{60,90}\)/, '').slice(0, 60)}${cause?.message ? `: ${cause.message.slice(0, 100)}` : ''}`;
+};
 
 /** Unpaid bets of a round, as (bet address, owner) pairs. */
 export async function betsOf(client: OperatorClient, round: Address) {
@@ -43,7 +52,7 @@ export async function finishRound(
   const id = state.data.id;
 
   const bets = await betsOf(client, round);
-  let paid = 0;
+  let failed = 0;
   for (let i = 0; i < bets.length; i += BATCH) {
     const chunk = bets.slice(i, i + BATCH);
     const base = await getPayoutBatchInstructionAsync({ cranker: client.payer, round });
@@ -59,14 +68,17 @@ export async function finishRound(
     };
     try {
       await retry(() => client.sendTransaction([ix]));
-      paid += chunk.length;
     } catch (error) {
-      // A batch is all-or-nothing; a bettor who claimed meanwhile makes it fail. Retry next sweep.
-      log(`round ${id}: payout batch of ${chunk.length} failed (${(error as Error).message.slice(0, 120)})`);
+      // A batch is all-or-nothing; a bettor who claimed meanwhile makes it fail. Retry next pass.
+      failed++;
+      log(`round ${id}: payout batch of ${chunk.length} failed (${errorText(error)})`);
     }
   }
-  if (bets.length) log(`round ${id}: paid ${paid}/${bets.length} bet(s) in ${Math.ceil(bets.length / BATCH)} batch(es)`);
-  if (!close || paid < bets.length) return 'paid';
+  // A send that failed only on confirmation may still have landed: count what is left on chain.
+  const left = failed ? (await betsOf(client, round)).length : 0;
+  if (bets.length) log(`round ${id}: paid ${bets.length - left}/${bets.length} bet(s) in ${Math.ceil(bets.length / BATCH)} batch(es)`);
+  if (left) return 'unpaid';
+  if (!close) return 'paid';
 
   const after = await retry(() => fetchMaybeRound(client.rpc, round, confirmed));
   if (!after.exists) return 'gone';

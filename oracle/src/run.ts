@@ -17,7 +17,7 @@ import {
   RoundStatus,
 } from '@traffic-bet/client';
 import { connect, hostKeypair, loadClips, loadRoundMaterial, nowSecs, numArg, signerAt, sleep } from './chain.ts';
-import { finishRound } from './finish.ts';
+import { finishAgain, finishRound } from './finish.ts';
 
 const BET_SECS = numArg('bet-secs', 45);
 const MAX_ROUNDS = numArg('rounds', 0); // 0 = run forever
@@ -51,7 +51,7 @@ function pickCamera() {
 async function collectFees() {
   for (const id of [...feeQueue]) {
     const result = await finishRound(client, await findRoundPda(id), console.log);
-    if (result !== 'not-due') feeQueue.splice(feeQueue.indexOf(id), 1);
+    if (!finishAgain(result)) feeQueue.splice(feeQueue.indexOf(id), 1);
   }
 }
 

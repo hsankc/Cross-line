@@ -31,7 +31,7 @@ import {
 } from '@traffic-bet/client';
 import type { Address } from '@solana/kit';
 import { connect, nowSecs, numArg, retry, signerAt, sleep } from './chain.ts';
-import { finishRound } from './finish.ts';
+import { finishAgain, finishRound } from './finish.ts';
 import { loadLiveCameras, liveHostKeypair, type LiveCamera } from './live-config.ts';
 import { countClip } from './pipeline.ts';
 import { probeVideo } from './frames.ts';
@@ -151,7 +151,7 @@ const feeQueue: { id: bigint; live: LiveCam }[] = [];
 async function collectFees() {
   for (const entry of [...feeQueue]) {
     const result = await finishRound(client, await findRoundPda(entry.id), (line) => console.log(`${stamp()} ${line}`));
-    if (result !== 'not-due') feeQueue.splice(feeQueue.indexOf(entry), 1);
+    if (!finishAgain(result)) feeQueue.splice(feeQueue.indexOf(entry), 1);
   }
 }
 

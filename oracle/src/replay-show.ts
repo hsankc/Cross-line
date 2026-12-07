@@ -9,7 +9,7 @@ import {
   getSettleRoundInstruction, getVoidRoundInstructionAsync, hexToBytes, recount, RoundStatus, sha256Hex, type Evidence,
 } from '@traffic-bet/client';
 import { connect, nowSecs, numArg, PUBLIC_DIR, retry, ROOT, signerAt, sleep } from './chain.ts';
-import { finishRound } from './finish.ts';
+import { finishAgain, finishRound } from './finish.ts';
 import { loadLegacyClips, loadWorldClips, type ReplayClip } from './replay-catalog.ts';
 import { createShowFeed } from './show-feed.ts';
 import { suggestRange } from './stats.ts';
@@ -138,7 +138,7 @@ async function runShow(candidates: Candidate[]) {
   async function collectDue() {
     for (const round of feeQueue) {
       const result = await finishRound(client, round, console.log);
-      if (result !== 'not-due') feeQueue.delete(round);
+      if (!finishAgain(result)) feeQueue.delete(round);
     }
   }
 
