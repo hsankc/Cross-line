@@ -25,6 +25,7 @@ import { walletClient } from './wallet-client';
 import { InlineError, useTransaction } from './Wallet';
 import { Winnings } from './Bets';
 import { usePrefs, useT } from './prefs';
+import { drawWinCard } from './winCard';
 
 const SIDE_OF: Record<Outcome, Side> = { under: Side.Under, range: Side.Range, over: Side.Over };
 const OUTCOME_OF: Record<number, Outcome> = { [Side.Under]: 'under', [Side.Range]: 'range', [Side.Over]: 'over' };
@@ -116,36 +117,112 @@ function phaseOf(round: Round, now: number): Pick<GameRound, 'phase' | 'endsAt' 
 }
 
 /** Result of the round that just ended, with the wallet's own win or loss. */
-function RoundToast({ round, mine }: { round: Round; mine?: Bet | null }) {
-  const g = gameText[usePrefs().lang];
+function RoundToast({ round, mine, cameraTitle, city }: {
+  round: Round;
+  mine?: Bet | null;
+  cameraTitle?: string;
+  city?: string;
+}) {
+  const { lang } = usePrefs();
+  const g = gameText[lang];
+  const id = round.id.toString();
   const voided = round.status === RoundStatus.Void;
   const outcome = round.winningSide.__option === 'Some' ? OUTCOME_OF[round.winningSide.value] : undefined;
   const payout = mine ? expectedPayout(round, mine.side, mine.amount) ?? 0n : 0n;
   const [copied, setCopied] = useState(false);
-  async function share() {
-    const id = round.id.toString();
+  const [cardBusy, setCardBusy] = useState(false);
+  const [cardFailed, setCardFailed] = useState(false);
+
+  function shareContent() {
     const text = mine && payout > 0n && outcome
       ? fill(g.shareWon, { id, outcome: g[outcome], sol: formatSol(payout) })
       : fill(g.shareBet, { id, count: String(round.count), outcome: outcome ? g[outcome] : '' });
     const url = `${location.origin}${location.pathname}#/rounds/${id}`;
+    return { text, url };
+  }
+
+  async function share() {
+    const { text, url } = shareContent();
     try {
       if (navigator.share) { await navigator.share({ title: 'Crossline', text, url }); return; }
       await navigator.clipboard.writeText(`${text} ${url}`);
       setCopied(true);
     } catch { /* share sheet dismissed */ }
   }
+
+  async function shareWinCard() {
+    if (!mine || !outcome || voided || payout <= 0n || cardBusy) return;
+    const { text, url } = shareContent();
+    const filename = `crossline-round-${id}.png`;
+    const supportsFileShare = (file: File) => typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] });
+    let postTab: Window | null = null;
+    setCardBusy(true);
+    setCardFailed(false);
+    try {
+      // Reserve the fallback tab while the click still has user activation.
+      if (!supportsFileShare(new File([], filename, { type: 'image/png' }))) {
+        postTab = window.open('about:blank', '_blank');
+        if (postTab) postTab.opener = null;
+      }
+
+      const stake = mine.amount;
+      const blob = await drawWinCard({
+        roundId: id, cameraTitle, city, count: round.count, rangeLo: round.rangeLo, rangeHi: round.rangeHi,
+        winningSide: outcome, stakeSol: formatSol(stake, 9), payoutSol: formatSol(payout, 9),
+        multiplierHundredths: stake > 0n ? (payout * 200n + stake) / (stake * 2n) : 0n, lang,
+      });
+      const file = new File([blob], filename, { type: 'image/png' });
+      if (supportsFileShare(file)) {
+        try {
+          await navigator.share({ files: [file], text, url });
+          return;
+        } catch (error) {
+          if (error instanceof DOMException && error.name === 'AbortError') return;
+        }
+      }
+
+      const objectUrl = URL.createObjectURL(file);
+      const download = document.createElement('a');
+      download.href = objectUrl;
+      download.download = filename;
+      document.body.append(download);
+      download.click();
+      download.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000);
+
+      const intent = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
+      if (postTab && !postTab.closed) {
+        postTab.location.replace(intent);
+        postTab = null;
+      } else {
+        window.open(intent, '_blank', 'noopener,noreferrer');
+      }
+    } catch {
+      setCardFailed(true);
+    } finally {
+      postTab?.close();
+      setCardBusy(false);
+    }
+  }
+
   return (
     <div className={`gs-result gs-toast${outcome ? ` gs-${outcome}` : ''}`} role="status">
-      <span>{fill(g.roundOf, { id: round.id.toString() })}</span>
+      <span>{fill(g.roundOf, { id })}</span>
       {voided ? <em>{g.voided}</em> : <><strong>{round.count}</strong><span>{g.vehicles}</span>
         {outcome && <em>{fill(g.won, { outcome: g[outcome] })}</em>}</>}
       {mine && (voided ? <b className="gs-mine">{fill(g.refunded, { sol: formatSol(mine.amount) })}</b>
         : payout > 0n ? <b className="gs-mine win">{fill(g.youWon, { sol: formatSol(payout) })}</b>
           : <b className="gs-mine lose">{fill(g.youLost, { sol: formatSol(mine.amount) })}</b>)}
       <span className="gs-toast-actions">
-        <a className="gs-toast-link" href={`#/rounds/${round.id}`}>{g.proof}</a>
+        <a className="gs-toast-link" href={`#/rounds/${id}`}>{g.proof}</a>
         {!voided && outcome && <button type="button" className="gs-toast-link" onClick={() => void share()}>{copied ? g.copied : g.share}</button>}
+        {!voided && outcome && payout > 0n && (
+          <button type="button" className="gs-toast-link" onClick={() => void shareWinCard()} disabled={cardBusy}>
+            {cardBusy ? g.winCardBusy : g.winCard}
+          </button>
+        )}
       </span>
+      {cardFailed && <span>{g.winCardError}</span>}
     </div>
   );
 }
@@ -200,6 +277,14 @@ export function LiveGame() {
     : now < resultStart + 9 || !newerRound ? 'result'
     : now < resultStart + 11.6 ? 'next' : 'play';
   const shownRound = between === 'result' ? endedRound : undefined;
+  // The latest round can already be on a different camera while the result is visible.
+  const resultCamera = useCamera(shownRound?.data.camera ?? round?.camera ?? programAddress);
+  const resultUsesCurrentCamera = shownRound?.data.camera === round?.camera;
+  const resultCameraName = resultUsesCurrentCamera ? camera.data?.name : resultCamera.data?.name;
+  const resultClip = resultUsesCurrentCamera ? clip : world.data?.find((c) => c.name === resultCameraName);
+  const resultStream = resultUsesCurrentCamera ? stream : trafficStreams.find((s) => s.name === resultCameraName);
+  const resultPlace = resultUsesCurrentCamera ? spot : resultClip ?? resultStream;
+  const resultHidden = isNearby(resultPlace?.country);
   const myBet = useMyBet(endedRound?.address, owner);
   // A bet (or its error) belongs to one round: clear it when the next round opens.
   const roundKey = current?.address;
@@ -290,7 +375,11 @@ export function LiveGame() {
       )}
       {between === 'counted' && <RoundBumper key={`end-${endedId}`} title={g.counted} subtitle={g.settling} />}
       {between === 'result' && shownRound && (
-        <div className="gs-intermission"><RoundToast round={shownRound.data} mine={myBet.data} /></div>
+        <div className="gs-intermission">
+          <RoundToast key={endedId} round={shownRound.data} mine={myBet.data}
+            cameraTitle={resultHidden ? undefined : resultClip?.title ?? resultStream?.title ?? resultCameraName}
+            city={resultHidden ? undefined : resultPlace?.city} />
+        </div>
       )}
       {between === 'next' && (
         <RoundBumper key={`start-${currentId}`} title={fill(g.roundStart, { id: currentId ?? '' })}

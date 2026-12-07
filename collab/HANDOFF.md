@@ -30,3 +30,10 @@ Each task appends at most 15 lines: task id, files, how to run, open problems.
 - `app/src/Landing.tsx`, `app/src/i18n.ts`, and `app/src/styles.css` add the English and Turkish feature cards and links.
 - `npx tsc --noEmit -p app` and `npm -w app run build` passed offline using the Windows `.cmd` launchers. Vite reported chunks above 500 kB.
 - Browser rendering and link navigation were not exercised.
+
+## U4 — Win card
+
+- `app/src/{winCard.ts,LiveGame.tsx,gameText.ts,game.css}` add a localized 1080×1080 PNG for winning bets, using the completed round's camera when available.
+- Use `npm -w app run dev`. On a winning round toast, choose Win card or Kazanç kartı. Native sharing includes the PNG and proof link. The fallback downloads the PNG and opens an X draft with the same proof link.
+- `npx tsc --noEmit -p app` and `npm -w app run build` passed using the Windows `.cmd` launchers. Vite warned about chunks over 500 kB.
+- PNG rendering, native share and dismissal, download, and X intent behavior were not verified in a browser.

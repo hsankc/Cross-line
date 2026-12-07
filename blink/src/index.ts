@@ -4,15 +4,18 @@
 //   GET  /api/actions/bet         Blink card for the round that is open now, with live odds
 //   POST /api/actions/bet?side=&amount=   unsigned place_bet transaction for the wallet in the body
 //   GET  /api/markets             the current round and its odds as JSON (for agents and bots)
+//   POST /api/faucet              sends 0.2 test SOL to the wallet in the body (rate limited)
 //
 // The transaction is built with the same generated client and the same odds math as the web
 // app. It carries `min_payout`, so the program rejects the bet (nothing is charged) if other bets
 // cut the payout by more than 10% before it lands.
 import {
-  address, appendTransactionMessageInstructions, compileTransaction, createNoopSigner, createSolanaRpc,
-  createTransactionMessage, getBase64EncodedWireTransaction, isAddress, pipe,
-  setTransactionMessageFeePayerSigner, setTransactionMessageLifetimeUsingBlockhash, type Address,
+  address, appendTransactionMessageInstructions, compileTransaction, createKeyPairSignerFromBytes, createNoopSigner,
+  createSolanaRpc, createTransactionMessage, getBase64EncodedWireTransaction, isAddress, lamports, pipe,
+  setTransactionMessageFeePayerSigner, setTransactionMessageLifetimeUsingBlockhash, signTransactionMessageWithSigners,
+  type Address,
 } from '@solana/kit';
+import { getTransferSolInstruction } from '@solana-program/system';
 import {
   fetchConfig, fetchMaybeBet, fetchMaybeCamera, fetchMaybeRound, findBetPda, findConfigPda, findRoundPda,
   getPlaceBetInstructionAsync, impliedProbabilities, quote, RoundStatus, Side, currentMultipliers,
@@ -25,6 +28,8 @@ export interface Env {
   RPC_URL?: string;
   /** Public web app, e.g. https://hsankc.github.io/Cross-line/ */
   SITE_URL?: string;
+  /** Secret key (JSON byte array) of a separate devnet faucet wallet; see oracle/src/faucet-setup.ts. */
+  FAUCET_KEY?: string;
 }
 
 const DEVNET = 'solana:EtWTRABZaYq6iMfeYKouRu166VRtvqhC1';
@@ -194,6 +199,52 @@ async function buildBet(env: Env, account: Address, side: OddsSide, amount: bigi
   };
 }
 
+const FAUCET_LAMPORTS = 200_000_000n;
+/** Wallets holding this much already can play; they get nothing. */
+const FAUCET_ENOUGH = 500_000_000n;
+const FAUCET_WINDOW_MS = 12 * 3600_000;
+const FAUCET_PER_IP = 10;
+const dripsByAccount = new Map<string, number>();
+const dripsByIp = new Map<string, number[]>();
+
+/** Test SOL so a new wallet can play right away. Devnet only; limits are per wallet and per network. */
+async function faucet(env: Env, account: Address, ip: string): Promise<{ status: number; message: string; signature?: string }> {
+  if (!env.FAUCET_KEY) return { status: 503, message: 'The test SOL faucet is not set up.' };
+  const now = Date.now();
+  const last = dripsByAccount.get(account);
+  if (last && now - last < FAUCET_WINDOW_MS) return { status: 429, message: 'This wallet already got test SOL in the last 12 hours.' };
+  const recent = (dripsByIp.get(ip) ?? []).filter(t => now - t < FAUCET_WINDOW_MS);
+  if (recent.length >= FAUCET_PER_IP) return { status: 429, message: 'Too many requests from this network. Try again in a few hours.' };
+  const rpc = createSolanaRpc(env.RPC_URL || 'https://api.devnet.solana.com');
+  const { value: balance } = await rpc.getBalance(account, confirmed).send();
+  if (balance >= FAUCET_ENOUGH) return { status: 400, message: 'This wallet already has enough test SOL to play.' };
+  const signer = await createKeyPairSignerFromBytes(new Uint8Array(JSON.parse(env.FAUCET_KEY) as number[]));
+  const { value: own } = await rpc.getBalance(signer.address, confirmed).send();
+  if (own < FAUCET_LAMPORTS + 1_000_000n) return { status: 503, message: 'The faucet is empty right now. Try again later.' };
+  // Count the drip before sending, so a double click cannot get two.
+  dripsByAccount.set(account, now);
+  dripsByIp.set(ip, [...recent, now]);
+  try {
+    const { value: blockhash } = await rpc.getLatestBlockhash(confirmed).send();
+    const message = pipe(
+      createTransactionMessage({ version: 0 }),
+      m => setTransactionMessageFeePayerSigner(signer, m),
+      m => setTransactionMessageLifetimeUsingBlockhash(blockhash, m),
+      m => appendTransactionMessageInstructions([
+        getTransferSolInstruction({ source: signer, destination: account, amount: lamports(FAUCET_LAMPORTS) }),
+      ], m),
+    );
+    const signed = await signTransactionMessageWithSigners(message);
+    const signature = await rpc.sendTransaction(getBase64EncodedWireTransaction(signed),
+      { encoding: 'base64', preflightCommitment: 'confirmed' }).send();
+    return { status: 200, message: `Sent ${sol(FAUCET_LAMPORTS)} test SOL to your wallet.`, signature };
+  } catch (error) {
+    dripsByAccount.delete(account);
+    dripsByIp.set(ip, recent);
+    throw error;
+  }
+}
+
 async function marketsJson(env: Env) {
   const market = await currentMarket(env);
   if (!market) return { round: null };
@@ -227,6 +278,13 @@ export default {
       }
       if (url.pathname === '/api/markets' && request.method === 'GET') {
         return json(await marketsJson(env), 200, { 'Cache-Control': 'no-store' });
+      }
+      if (url.pathname === '/api/faucet' && request.method === 'POST') {
+        const body = await request.json().catch(() => ({})) as { account?: string };
+        if (!body.account || !isAddress(body.account)) return json({ message: 'Missing or invalid wallet address.' }, 400);
+        const ip = request.headers.get('cf-connecting-ip') ?? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
+        const { status, ...result } = await faucet(env, address(body.account), ip);
+        return json(result, status);
       }
       if (url.pathname === '/api/actions/bet' && request.method === 'GET') {
         return json(card(env, await currentMarket(env), origin), 200, { 'Cache-Control': 'no-store' });

@@ -3,6 +3,7 @@ import { HashRouter, Link, NavLink, Route, Routes } from 'react-router-dom';
 import { ClientProvider } from '@solana/react';
 import '@fontsource-variable/inter';
 import { Agents } from './Agents';
+import { FaucetNotice } from './Faucet';
 import { BlinkLink } from './BlinkLink';
 import { Bets } from './Bets';
 import { Cameras } from './Cameras';
@@ -84,6 +85,7 @@ function Shell() {
       </header>
       <main>
         {preview && <div className="preview">{t('preview.banner')}</div>}
+        <FaucetNotice />
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/live" element={<LiveGame />} />
