@@ -1,0 +1,18 @@
+[
+  { "id": "trailer", "text": "", "minSeconds": 7.5, "silent": true },
+  { "id": "intro", "text": "Her gün milyonlarca araç bir çizgiyi geçiyor. Crossline ile kaç tanesinin geçeceğine bahis yaparsın: canlı, adil ve Solana üzerinde.", "minSeconds": 6 },
+  { "id": "landing", "text": "Her tur gerçek, herkese açık bir trafik kamerasında oynanır: Louisiana otoyollarından Yogyakarta kavşaklarına. Yaklaşık her doksan saniyede yeni bir tur açılır.", "minSeconds": 10 },
+  { "id": "live", "text": "Alt, Aralık ya da Üst seç. Her seçeneğin, programın kasasında kendi ortak havuzu var. Bahisler zincir saatine göre kapanır, kimse geç bahis yapamaz.", "minSeconds": 10 },
+  { "id": "wallet", "text": "Herhangi bir Solana cüzdanını bağla, tarafını ve tutarını seç. Bahsin, yaklaşık bir saniyede onaylanan gerçek bir devnet işlemi.", "minSeconds": 9 },
+  { "id": "replay", "text": "Bahis kapanınca görüntü işleme devreye girer. Oracle kamera yayınını çözer, saniyede sekiz kez YOLOX nesne tespiti çalıştırır ve her aracı altın çizgiyi geçtiği anda bir kez sayar.", "minSeconds": 17 },
+  { "id": "history", "text": "Her tur zincirde kayıtlı: kamera, aralık, havuzlar, sayım ve sonuç.", "minSeconds": 7 },
+  { "id": "proof", "text": "Herhangi bir turu aç ve kendin doğrula. Tarayıcın açık kanıtı indirir, özetini zincirdekiyle karşılaştırır, kutuları yeniden oynatır ve araçları tekrar sayar.", "minSeconds": 11 },
+  { "id": "explorer", "text": "Bu, Solana devnet üzerindeki Anchor programımız. Kasa, zamanlama, sonuçlandırma ve ücret paylaşımı burada, herkesin gözü önünde.", "minSeconds": 9 },
+  { "id": "leaderboard", "text": "Kısa bir itiraz süresinin ardından program, kazananların ödemesini doğrudan cüzdanlarına gönderir.", "minSeconds": 6 },
+  { "id": "cameras", "text": "İki ülkede on sekiz canlı kamera. Kendi ülkendeki kameralar gizlenir; kimse penceresinin önündeki yola bahis yapamaz.", "minSeconds": 7 },
+  { "id": "host", "text": "Herkes kamera ekleyip her tur ücretinin yüzde yirmisini kazanabilir, ama kendi kamerasına bahis yapamaz.", "minSeconds": 6 },
+  { "id": "how", "text": "Perde arkasında: on beş testli bir Rust programı, TypeScript ile yazılmış bir oracle, görüntü işleme için ONNX Runtime, bir React uygulaması ve RPC için Helius var.", "minSeconds": 11 },
+  { "id": "why", "text": "Neden Solana? Saniyenin altındaki onaylar dakikalık turları mümkün kılıyor, kuruştan düşük ücretler küçük bahisleri anlamlı yapıyor ve parayı hiçbir aracı tutmuyor.", "minSeconds": 11 },
+  { "id": "future", "text": "Sırada ne var? Bugün görüntü işleme modeli kendi bilgisayarımızda çalışıyor. Bir GPU sunucusuyla günün her saati çalışır, Byte ajanları açık bir API üzerinden oynayabilir ve doğrulanmış sayımlar şehirler için trafik verisine dönüşür.", "minSeconds": 13.6 },
+  { "id": "closing", "text": "Kodu tara ve ilk bahsini yap. Crossline: dünyanın trafiğine bahis yap. Sayımı izle.", "minSeconds": 12 }
+]
