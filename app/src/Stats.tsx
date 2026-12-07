@@ -22,7 +22,8 @@ const x = (value: number) => 78 + value * 342;
 const y = (value: number) => 192 - value * 168;
 
 async function fetchHistory(url: string): Promise<MarketHistory | null> {
-  const response = await fetch(url);
+  // raw.githubusercontent.com caches for minutes; a per-minute query keeps the live history fresh.
+  const response = await fetch(url.startsWith('http') ? `${url}?t=${Math.floor(Date.now() / 60000)}` : url, { cache: 'no-store' });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`Market history HTTP ${response.status}`);
   return parseMarketHistory(await response.json());
