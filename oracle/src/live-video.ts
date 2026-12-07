@@ -12,13 +12,14 @@ import { basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   CameraStatus, DEFAULT_PARAMS, fetchAllMaybeCamera, fetchConfig, fetchMaybeRound, findCameraPda,
-  findConfigPda, findRoundPda, getBetDecoder, getBetSize, getCollectFeeInstructionAsync, getCreateRoundInstructionAsync, getPayoutInstructionAsync, TRAFFIC_BET_PROGRAM_ADDRESS,
+  findConfigPda, findRoundPda, getCreateRoundInstructionAsync,
   getSettleRoundInstruction, getVoidRoundInstructionAsync, hexToBytes, recount, RoundStatus, sha256Hex,
   trackAndCount, type Box, type Evidence, type EvidenceFrame,
 } from '@traffic-bet/client';
 import type { Address } from '@solana/kit';
 import { streamCommitment, trafficStreams, type StreamZone, type TrafficStream } from '../../client/src/live-video.ts';
 import { connect, nowSecs, numArg, retry, sleep } from './chain.ts';
+import { closeOldRounds, finishRound } from './finish.ts';
 import { isDarkAt, meanLuminance, NIGHT_LUMA, NightDetector } from './detect-night.ts';
 import { createYoloxDetector, yoloxDetectorName } from './detect-yolox.ts';
 import type { Frame } from './frames.ts';
@@ -26,6 +27,7 @@ import { VIDEO_FPS, videoFrames } from './live-video-frames.ts';
 import { publishFiles, readEvidenceFile, syncEvidence } from './publish.ts';
 import { loadLeaderboard, recordRound } from './leaderboard.ts';
 import { addResult, parseStats, statsPath, suggestRange as medianRange } from './stats.ts';
+import { addRecord, HISTORY_PATH, parseHistory, recordOf } from './market-history.ts';
 import { createShowFeed } from './show-feed.ts';
 
 const BET_SECS = numArg('bet-secs', 45);
@@ -348,7 +350,7 @@ async function runShow(streams: TrafficStream[]) {
   let lastId = -1n;
   let lastCamera: string | undefined;
   const cooldown = new Map<string, number>();
-  const feeQueue: { id: bigint; round: Address; paid?: boolean }[] = [];
+  const feeQueue: { id: bigint; round: Address }[] = [];
 
   const pick = () => {
     const usable = streams.filter(s => s.id !== lastCamera && (cooldown.get(s.id) ?? 0) < nowSecs());
@@ -384,50 +386,24 @@ async function runShow(streams: TrafficStream[]) {
     }
   }
 
-  /** Sends every bet of a finished round to its owner's wallet (payout or refund), four per transaction. */
-  async function payAll(round: Address, id: bigint) {
-    const accounts = await retry(() => client.rpc.getProgramAccounts(TRAFFIC_BET_PROGRAM_ADDRESS, {
-      ...confirmed, encoding: 'base64',
-      filters: [{ dataSize: BigInt(getBetSize()) }, { memcmp: { offset: 8n, bytes: round, encoding: 'base58' } }],
-    }).send());
-    const owners = accounts.map(({ account }) => getBetDecoder().decode(Buffer.from(account.data[0], 'base64')).owner);
-    let paid = 0;
-    for (const owner of owners) {
-      // One bet per transaction: a bet a bettor already claimed must not sink the others.
-      for (let attempt = 0; attempt < 3; attempt++) {
-        try {
-          await client.sendTransaction([await getPayoutInstructionAsync({ cranker: client.payer, round, owner })]);
-          paid++;
-          break;
-        } catch (error) {
-          const cause = (error as { cause?: { message?: string; context?: { logs?: string[] } } }).cause;
-          const text = `${(error as Error).message} ${cause?.message ?? ''} ${(cause?.context?.logs ?? []).join(' ')}`;
-          if (/ChallengeWindowActive|429|blockhash|timed? ?out/i.test(text)) { await sleep(5000); continue; }
-          log(`round ${id}: payout to ${owner.slice(0, 4)} skipped (${text.slice(0, 160)})`);
-          break;
-        }
-      }
-    }
-    if (owners.length) log(`round ${id}: paid ${paid}/${owners.length} bet(s) straight to the wallets`);
+  /** market/history.json with this round added (open data for the /stats page and agents). */
+  async function historyFile(address: Address, cam: string) {
+    const state = await retry(() => fetchMaybeRound(client.rpc, address, { commitment: 'confirmed' }));
+    if (!state.exists) return [];
+    const history = addRecord(parseHistory(await readEvidenceFile(HISTORY_PATH).catch(() => undefined)), recordOf(state.data, cam), nowSecs());
+    return [{ path: HISTORY_PATH, data: JSON.stringify(history) }];
   }
 
+  let lastCloseSweep = 0;
+  /** Pays finished rounds in batches; every minute also closes rounds older than the newest 48 (rent back). */
   async function collectDue() {
     for (const entry of [...feeQueue]) {
-      const state = await fetchMaybeRound(client.rpc, entry.round, confirmed);
-      const drop = () => feeQueue.splice(feeQueue.indexOf(entry), 1);
-      if (!state.exists || state.data.status === RoundStatus.Open) { if (!state.exists) drop(); continue; }
-      const payable = state.data.status === RoundStatus.Void || BigInt(nowSecs()) >= state.data.settledAt + config.challengeSecs + 2n;
-      if (!payable) continue;
-      if (!entry.paid) {
-        await payAll(entry.round, entry.id);
-        entry.paid = true;
-      }
-      if (state.data.status !== RoundStatus.Settled || state.data.fee === 0n || state.data.feeCollected) { drop(); continue; }
-      await client.sendTransaction([await getCollectFeeInstructionAsync({
-        round: entry.round, camera: state.data.camera, host: state.data.host, treasury: config.treasury,
-      })]);
-      drop();
-      log(`round ${entry.id}: fee split to host and treasury`);
+      const result = await finishRound(client, entry.round, log, false);
+      if (result !== 'not-due') feeQueue.splice(feeQueue.indexOf(entry), 1);
+    }
+    if (nowSecs() - lastCloseSweep >= 60) {
+      lastCloseSweep = nowSecs();
+      await closeOldRounds(client, log);
     }
   }
 
@@ -539,6 +515,11 @@ async function runShow(streams: TrafficStream[]) {
         record(round.address);
         void collectDue().catch(error => log(`refunds: ${(error as Error).message.slice(0, 80)}`));
         emit({ type: 'result', id: round.id.toString(), camera: stream.id, count: -1, outcome: 'Void', t: nowSecs() });
+        if (publish) {
+          void historyFile(round.address, stream.id)
+            .then(files => files.length ? publishFiles(files, { message: `live round ${round.id}: void (DEMO)` }) : undefined)
+            .catch(error => log(`history push failed: ${(error as Error).message.slice(0, 80)}`));
+        }
         continue;
       }
       const { evidence, bytes } = evidenceFor(capture, start, commitment);
@@ -560,10 +541,11 @@ async function runShow(streams: TrafficStream[]) {
           roundId: Number(round.id), count: evidence.count, line: hi, settledAt: nowSecs(), clipLastModified: start, evidenceSha256: hash,
         });
         const old = round.id - BigInt(KEEP_EVIDENCE);
-        void publishFiles([
+        void historyFile(round.address, stream.id).then(history => publishFiles([
           { path: `live/${round.id}.json`, data: bytes },
           { path: statsPath(stream.id), data: JSON.stringify(updated) },
-        ], { message: `live round ${round.id}: ${evidence.count} vehicles (DEMO)`, remove: old >= 0n ? [`live/${old}.json`] : [] })
+          ...history,
+        ], { message: `live round ${round.id}: ${evidence.count} vehicles (DEMO)`, remove: old >= 0n ? [`live/${old}.json`] : [] }))
           .catch(error => log(`archive push failed: ${(error as Error).message.slice(0, 80)}`));
       }
       void collectDue().catch(error => log(`fees: ${(error as Error).message.slice(0, 80)}`));

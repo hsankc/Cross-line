@@ -1,0 +1,125 @@
+// Crossline value agent. DEMO: devnet, test SOL only.
+//
+// It bets from an on-chain allowance the owner gave it (see allowance.ts): the program caps
+// each stake, stops at the expiry and books every position (and its winnings) to the owner.
+// The agent key holds only a little SOL for fees; it can never move the owner's budget elsewhere.
+//
+// Strategy: for the open round, estimate P(under / range / over) from the camera's past counts
+// (public market history), compare with the price the pool offers, and bet a quarter-Kelly
+// stake on the side with the best edge, with the same 10% price protection as the web app.
+//
+// Usage: npx tsx agent/agent.ts --owner <owner address> [--agent keys/agent.json] [--min-edge 0.1] [--once]
+import { readFileSync } from 'node:fs';
+import { address, createClient, type Address } from '@solana/kit';
+import { solanaRpc } from '@solana/kit-plugin-rpc';
+import { signerFromFile } from '@solana/kit-plugin-signer';
+import {
+  fetchConfig, fetchMaybeAllowance, fetchMaybeBet, fetchMaybeCamera, fetchMaybeRound, findAllowancePda,
+  findBetPda, findConfigPda, findRoundPda, getAllowanceSize, getPlaceBetForInstructionAsync, RoundStatus, Side, type Round,
+} from '../client/src/index.ts';
+import { trafficStreams } from '../client/src/live-video.ts';
+import { decide, modelProbabilities, type PastRound } from './model.ts';
+
+const arg = (name: string, fallback?: string) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 0 ? process.argv[i + 1] : fallback;
+};
+const HISTORY_URL = arg('history', 'https://raw.githubusercontent.com/hsankc/Cross-line/evidence/market/history.json')!;
+const MIN_EDGE = Number(arg('min-edge', '0.1'));
+const ONCE = process.argv.includes('--once');
+const SIDE: Record<string, Side> = { under: Side.Under, range: Side.Range, over: Side.Over };
+const confirmed = { commitment: 'confirmed' } as const;
+const sol = (l: bigint) => (Number(l) / 1e9).toFixed(4);
+const pct = (x?: number) => (x === undefined ? '—' : `${Math.round(x * 100)}%`);
+const log = (line: string) => console.log(`${new Date().toISOString().slice(11, 19)} ${line}`);
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+function rpcUrl() {
+  if (process.env.RPC_URL) return process.env.RPC_URL;
+  try {
+    const env = readFileSync(new URL('../.env', import.meta.url), 'utf8');
+    const line = env.split(/\r?\n/).find(l => l.startsWith('RPC_URL='));
+    if (line && line.length > 'RPC_URL='.length) return line.slice('RPC_URL='.length).trim();
+  } catch { /* no .env */ }
+  return 'https://api.devnet.solana.com';
+}
+
+const ownerArg = arg('owner');
+if (!ownerArg) throw new Error('--owner <address> is required (the wallet that granted the allowance)');
+const owner: Address = address(ownerArg);
+const agent = await createClient()
+  .use(signerFromFile(arg('agent', 'keys/agent.json')!))
+  .use(solanaRpc({ rpcUrl: rpcUrl(), transactionConfig: { version: 0 } }));
+const [configPda] = await findConfigPda();
+const [allowancePda] = await findAllowancePda({ owner, agent: agent.payer.address });
+log(`agent ${agent.payer.address} for owner ${owner}`);
+
+let history: PastRound[] = [];
+let historyAt = 0;
+async function loadHistory() {
+  if (Date.now() - historyAt < 60_000) return;
+  historyAt = Date.now();
+  try {
+    const res = await fetch(HISTORY_URL, { cache: 'no-store' });
+    if (res.ok) history = ((await res.json()) as { rounds: PastRound[] }).rounds;
+  } catch { /* keep the last copy */ }
+}
+
+const done = new Set<bigint>();
+
+async function tick() {
+  const allowance = await fetchMaybeAllowance(agent.rpc, allowancePda, confirmed);
+  if (!allowance.exists) { log('no allowance from this owner yet (run agent/allowance.ts grant)'); return; }
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  if (now >= allowance.data.expiresAt) { log('allowance expired; stopping'); process.exit(0); }
+  const rent = await agent.rpc.getMinimumBalanceForRentExemption(BigInt(getAllowanceSize())).send();
+  const lamports = (await agent.rpc.getBalance(allowancePda, confirmed).send()).value;
+  // Keep room for the rent of a new Bet account (refunded to the agent from the budget).
+  const budget = lamports - rent - 2_000_000n;
+
+  const { data: config } = await fetchConfig(agent.rpc, configPda, confirmed);
+  if (config.roundCount === 0n) return;
+  const roundAddress = await findRoundPda(config.roundCount - 1n);
+  const round = await fetchMaybeRound(agent.rpc, roundAddress, confirmed);
+  if (!round.exists) return;
+  const r: Round = round.data;
+  if (done.has(r.id) || r.status !== RoundStatus.Open || now >= r.betsCloseAt - 6n) return;
+  // Bet late in the window: the pool says more, and fewer bets can move the price after us.
+  if (r.betsCloseAt - now > 18n) return;
+  done.add(r.id);
+
+  const [betPda] = await findBetPda({ round: roundAddress, owner });
+  if ((await fetchMaybeBet(agent.rpc, betPda, confirmed)).exists) { log(`round ${r.id}: owner already has a position`); return; }
+  const camera = await fetchMaybeCamera(agent.rpc, r.camera, confirmed);
+  const stream = camera.exists ? trafficStreams.find(s => s.name === camera.data.name) : undefined;
+  const cam = stream?.id ?? (camera.exists ? camera.data.name : 'unknown');
+
+  await loadHistory();
+  const model = modelProbabilities(history, cam, r.rangeLo, r.rangeHi);
+  const pools = { under: r.poolUnder, range: r.poolRange, over: r.poolOver };
+  const decision = budget > 0n ? decide(pools, model.probs, config.feeBps, {
+    cap: allowance.data.perBetCap, budget, minEdge: MIN_EDGE,
+  }) : undefined;
+  const view = (['under', 'range', 'over'] as const).map(s => `${s} ${pct(model.probs[s])}`).join(' / ');
+  if (!decision) {
+    log(`round ${r.id} ${cam} ${r.rangeLo}-${r.rangeHi}: model ${view} (${model.samples} past rounds, ${model.source}); no edge above ${pct(MIN_EDGE)}, skip`);
+    return;
+  }
+  log(`round ${r.id} ${cam} ${r.rangeLo}-${r.rangeHi}: model ${view}; ${decision.side} model ${pct(decision.p)} vs market ${pct(decision.market)} at ${decision.multiplier.toFixed(2)}x, edge ${pct(decision.edge)} -> bet ${sol(decision.stake)} SOL`);
+  try {
+    const ix = await getPlaceBetForInstructionAsync({
+      agent: agent.payer, owner, round: roundAddress, side: SIDE[decision.side],
+      amount: decision.stake, minPayout: decision.minPayout,
+    });
+    const sent = await agent.sendTransaction([ix]);
+    log(`round ${r.id}: placed for ${owner.slice(0, 4)}… tx ${sent.context.signature}`);
+  } catch (error) {
+    log(`round ${r.id}: bet failed (${(error as Error).message.slice(0, 140)})`);
+  }
+}
+
+for (;;) {
+  try { await tick(); } catch (error) { log(`tick failed: ${(error as Error).message.slice(0, 120)}`); }
+  if (ONCE && done.size) break;
+  await sleep(3000);
+}

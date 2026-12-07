@@ -12,11 +12,7 @@ console.log(`fee ${data.feeBps} bps, host share ${data.hostShareBps} -> ${bps} b
 await operator.sendTransaction([
   await getUpdateConfigInstructionAsync({
     admin: operator.payer,
-    oracle: data.oracle,
-    treasury: data.treasury,
-    feeBps: data.feeBps,
-    hostShareBps: bps,
-    challengeSecs: data.challengeSecs,
+    params: { oracle: data.oracle, treasury: data.treasury, feeBps: data.feeBps, hostShareBps: bps, challengeSecs: data.challengeSecs },
   }),
 ]);
 const after = await fetchConfig(operator.rpc, configPda);

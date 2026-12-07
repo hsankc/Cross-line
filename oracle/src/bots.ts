@@ -18,7 +18,7 @@ import {
   getPlaceBetInstructionAsync,
   RoundStatus,
   Side,
-  TRAFFIC_BET_PROGRAM_ADDRESS,
+  CROSSLINE_PROGRAM_ADDRESS,
 } from '@traffic-bet/client';
 import { clientFor, connect, demoKeypair, nowSecs, numArg, sleep } from './chain.ts';
 
@@ -79,7 +79,7 @@ async function tick() {
       const amount = STAKES[Math.floor(Math.random() * STAKES.length)];
       try {
         await bot.sendTransaction([
-          await getPlaceBetInstructionAsync({ bettor: bot.payer, round: pdas[i], side, amount }),
+          await getPlaceBetInstructionAsync({ bettor: bot.payer, round: pdas[i], side, amount, minPayout: 0n }),
         ]);
         list.push(id);
         console.log(`${me.slice(0, 4)} bet ${Number(amount) / 1e9} SOL on ${Side[side]} in round ${id}`);
@@ -117,7 +117,7 @@ async function tick() {
 async function sweepBets() {
   const config = await fetchConfig(operator.rpc, configPda);
   for (const bot of bots) {
-    const accounts = await bot.rpc.getProgramAccounts(TRAFFIC_BET_PROGRAM_ADDRESS, {
+    const accounts = await bot.rpc.getProgramAccounts(CROSSLINE_PROGRAM_ADDRESS, {
       commitment: 'confirmed', encoding: 'base64',
       filters: [{ dataSize: BigInt(getBetSize()) }, { memcmp: { offset: 40n, bytes: bot.payer.address, encoding: 'base58' } }],
     }).send();

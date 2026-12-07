@@ -40,7 +40,7 @@ import {
   type ResolvedInstructionAccountMeta,
 } from "@solana/program-client-core";
 import { findConfigPda } from "../pdas";
-import { TRAFFIC_BET_PROGRAM_ADDRESS } from "../programs";
+import { CROSSLINE_PROGRAM_ADDRESS } from "../programs";
 import {
   getCameraStatusDecoder,
   getCameraStatusEncoder,
@@ -58,7 +58,7 @@ export function getSetCameraStatusDiscriminatorBytes(): ReadonlyUint8Array {
 }
 
 export type SetCameraStatusInstruction<
-  TProgram extends string = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgram extends string = typeof CROSSLINE_PROGRAM_ADDRESS,
   TAccountAdmin extends string | AccountMeta<string> = string,
   TAccountConfig extends string | AccountMeta<string> = string,
   TAccountCamera extends string | AccountMeta<string> = string,
@@ -130,7 +130,7 @@ export async function getSetCameraStatusInstructionAsync<
   TAccountAdmin extends InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput,
   TAccountCamera extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof CROSSLINE_PROGRAM_ADDRESS,
 >(
   input: SetCameraStatusAsyncInput<
     TAccountAdmin,
@@ -159,7 +159,7 @@ export async function getSetCameraStatusInstructionAsync<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? TRAFFIC_BET_PROGRAM_ADDRESS;
+    config?.programAddress ?? CROSSLINE_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -229,7 +229,7 @@ export function getSetCameraStatusInstruction<
   TAccountAdmin extends InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput,
   TAccountCamera extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof CROSSLINE_PROGRAM_ADDRESS,
 >(
   input: SetCameraStatusInput<TAccountAdmin, TAccountConfig, TAccountCamera>,
   config?: {
@@ -252,7 +252,7 @@ export function getSetCameraStatusInstruction<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? TRAFFIC_BET_PROGRAM_ADDRESS;
+    config?.programAddress ?? CROSSLINE_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -303,7 +303,7 @@ export function getSetCameraStatusInstruction<
 }
 
 export type ParsedSetCameraStatusInstruction<
-  TProgram extends string = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgram extends string = typeof CROSSLINE_PROGRAM_ADDRESS,
   TAccountMetas extends readonly AccountMeta[] = readonly AccountMeta[],
 > = {
   programAddress: Address<TProgram>;

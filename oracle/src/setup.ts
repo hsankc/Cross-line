@@ -29,11 +29,13 @@ if ((await fetchMaybeConfig(operator.rpc, configPda)).exists) {
   await operator.sendTransaction([
     await getInitConfigInstructionAsync({
       admin: operator.payer,
-      oracle: operator.payer.address,
-      treasury: operator.payer.address,
-      feeBps: numArg('fee-bps', 200),
-      hostShareBps: numArg('host-share-bps', 5000),
-      challengeSecs: BigInt(numArg('challenge', 30)),
+      params: {
+        oracle: operator.payer.address,
+        treasury: operator.payer.address,
+        feeBps: numArg('fee-bps', 200),
+        hostShareBps: numArg('host-share-bps', 2000),
+        challengeSecs: BigInt(numArg('challenge', 30)),
+      },
     }),
   ]);
   console.log('config created', configPda);

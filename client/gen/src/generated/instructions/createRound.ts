@@ -44,7 +44,7 @@ import {
   type ResolvedInstructionAccountMeta,
 } from "@solana/program-client-core";
 import { findConfigPda } from "../pdas";
-import { TRAFFIC_BET_PROGRAM_ADDRESS } from "../programs";
+import { CROSSLINE_PROGRAM_ADDRESS } from "../programs";
 
 export const CREATE_ROUND_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([
   229, 218, 236, 169, 231, 80, 134, 112,
@@ -57,7 +57,7 @@ export function getCreateRoundDiscriminatorBytes(): ReadonlyUint8Array {
 }
 
 export type CreateRoundInstruction<
-  TProgram extends string = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgram extends string = typeof CROSSLINE_PROGRAM_ADDRESS,
   TAccountOracle extends string | AccountMeta<string> = string,
   TAccountConfig extends string | AccountMeta<string> = string,
   TAccountCamera extends string | AccountMeta<string> = string,
@@ -172,7 +172,7 @@ export async function getCreateRoundInstructionAsync<
   TAccountCamera extends InstructionAccountInput,
   TAccountRound extends InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof CROSSLINE_PROGRAM_ADDRESS,
 >(
   input: CreateRoundAsyncInput<
     TAccountOracle,
@@ -211,7 +211,7 @@ export async function getCreateRoundInstructionAsync<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? TRAFFIC_BET_PROGRAM_ADDRESS;
+    config?.programAddress ?? CROSSLINE_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -313,7 +313,7 @@ export function getCreateRoundInstruction<
   TAccountCamera extends InstructionAccountInput,
   TAccountRound extends InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof CROSSLINE_PROGRAM_ADDRESS,
 >(
   input: CreateRoundInput<
     TAccountOracle,
@@ -350,7 +350,7 @@ export function getCreateRoundInstruction<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? TRAFFIC_BET_PROGRAM_ADDRESS;
+    config?.programAddress ?? CROSSLINE_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -423,7 +423,7 @@ export function getCreateRoundInstruction<
 }
 
 export type ParsedCreateRoundInstruction<
-  TProgram extends string = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgram extends string = typeof CROSSLINE_PROGRAM_ADDRESS,
   TAccountMetas extends readonly AccountMeta[] = readonly AccountMeta[],
 > = {
   programAddress: Address<TProgram>;

@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 
 export const EVIDENCE_BRANCH = 'evidence';
 export const EVIDENCE_RAW_BASE: string = process.env.EVIDENCE_RAW_BASE
-  ?? 'https://raw.githubusercontent.com/hsankc/traffic-bet/evidence/';
+  ?? 'https://raw.githubusercontent.com/hsankc/Cross-line/evidence/';
 
 export interface EvidenceFile {
   path: string;

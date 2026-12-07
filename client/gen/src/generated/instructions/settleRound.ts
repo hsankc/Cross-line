@@ -42,7 +42,7 @@ import {
   type ResolvedInstructionAccountMeta,
 } from "@solana/program-client-core";
 import { findConfigPda } from "../pdas";
-import { TRAFFIC_BET_PROGRAM_ADDRESS } from "../programs";
+import { CROSSLINE_PROGRAM_ADDRESS } from "../programs";
 
 export const SETTLE_ROUND_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([
   40, 101, 18, 1, 31, 129, 52, 77,
@@ -55,7 +55,7 @@ export function getSettleRoundDiscriminatorBytes(): ReadonlyUint8Array {
 }
 
 export type SettleRoundInstruction<
-  TProgram extends string = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgram extends string = typeof CROSSLINE_PROGRAM_ADDRESS,
   TAccountOracle extends string | AccountMeta<string> = string,
   TAccountConfig extends string | AccountMeta<string> = string,
   TAccountRound extends string | AccountMeta<string> = string,
@@ -134,7 +134,7 @@ export async function getSettleRoundInstructionAsync<
   TAccountOracle extends InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput,
   TAccountRound extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof CROSSLINE_PROGRAM_ADDRESS,
 >(
   input: SettleRoundAsyncInput<TAccountOracle, TAccountConfig, TAccountRound>,
   config?: {
@@ -159,7 +159,7 @@ export async function getSettleRoundInstructionAsync<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? TRAFFIC_BET_PROGRAM_ADDRESS;
+    config?.programAddress ?? CROSSLINE_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -230,7 +230,7 @@ export function getSettleRoundInstruction<
   TAccountOracle extends InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput,
   TAccountRound extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof CROSSLINE_PROGRAM_ADDRESS,
 >(
   input: SettleRoundInput<TAccountOracle, TAccountConfig, TAccountRound>,
   config?: {
@@ -253,7 +253,7 @@ export function getSettleRoundInstruction<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? TRAFFIC_BET_PROGRAM_ADDRESS;
+    config?.programAddress ?? CROSSLINE_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -304,7 +304,7 @@ export function getSettleRoundInstruction<
 }
 
 export type ParsedSettleRoundInstruction<
-  TProgram extends string = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgram extends string = typeof CROSSLINE_PROGRAM_ADDRESS,
   TAccountMetas extends readonly AccountMeta[] = readonly AccountMeta[],
 > = {
   programAddress: Address<TProgram>;

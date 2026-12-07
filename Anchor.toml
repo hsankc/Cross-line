@@ -7,7 +7,7 @@ resolution = true
 skip-lint = false
 
 [programs.devnet]
-traffic_bet = "DMJqUqf5cNcBFrUyzACK32mkox8pwVFesrxSZk9MtC3D"
+crossline = "B6hniv7UgqUtVRVRqrm1dsp6ZRrohoVdGg1z9BUPDKo5"
 
 [provider]
 cluster = "devnet"

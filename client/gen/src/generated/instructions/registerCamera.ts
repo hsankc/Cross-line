@@ -48,7 +48,7 @@ import {
   type ResolvedInstructionAccountMeta,
 } from "@solana/program-client-core";
 import { findCameraPda } from "../pdas";
-import { TRAFFIC_BET_PROGRAM_ADDRESS } from "../programs";
+import { CROSSLINE_PROGRAM_ADDRESS } from "../programs";
 
 export const REGISTER_CAMERA_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array(
   [169, 161, 144, 207, 102, 130, 86, 62],
@@ -61,7 +61,7 @@ export function getRegisterCameraDiscriminatorBytes(): ReadonlyUint8Array {
 }
 
 export type RegisterCameraInstruction<
-  TProgram extends string = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgram extends string = typeof CROSSLINE_PROGRAM_ADDRESS,
   TAccountHost extends string | AccountMeta<string> = string,
   TAccountCamera extends string | AccountMeta<string> = string,
   TAccountSystemProgram extends string | AccountMeta<string> =
@@ -141,7 +141,7 @@ export async function getRegisterCameraInstructionAsync<
   TAccountHost extends InstructionSignerInput,
   TAccountCamera extends InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof CROSSLINE_PROGRAM_ADDRESS,
 >(
   input: RegisterCameraAsyncInput<
     TAccountHost,
@@ -170,7 +170,7 @@ export async function getRegisterCameraInstructionAsync<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? TRAFFIC_BET_PROGRAM_ADDRESS;
+    config?.programAddress ?? CROSSLINE_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -259,7 +259,7 @@ export function getRegisterCameraInstruction<
   TAccountHost extends InstructionSignerInput,
   TAccountCamera extends InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof CROSSLINE_PROGRAM_ADDRESS,
 >(
   input: RegisterCameraInput<
     TAccountHost,
@@ -286,7 +286,7 @@ export function getRegisterCameraInstruction<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? TRAFFIC_BET_PROGRAM_ADDRESS;
+    config?.programAddress ?? CROSSLINE_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -347,7 +347,7 @@ export function getRegisterCameraInstruction<
 }
 
 export type ParsedRegisterCameraInstruction<
-  TProgram extends string = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgram extends string = typeof CROSSLINE_PROGRAM_ADDRESS,
   TAccountMetas extends readonly AccountMeta[] = readonly AccountMeta[],
 > = {
   programAddress: Address<TProgram>;

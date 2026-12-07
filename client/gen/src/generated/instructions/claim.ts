@@ -41,7 +41,7 @@ import {
   type ResolvedInstructionAccountMeta,
 } from "@solana/program-client-core";
 import { findBetPda, findConfigPda } from "../pdas";
-import { TRAFFIC_BET_PROGRAM_ADDRESS } from "../programs";
+import { CROSSLINE_PROGRAM_ADDRESS } from "../programs";
 
 export const CLAIM_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([
   62, 198, 214, 193, 213, 159, 108, 210,
@@ -52,7 +52,7 @@ export function getClaimDiscriminatorBytes(): ReadonlyUint8Array {
 }
 
 export type ClaimInstruction<
-  TProgram extends string = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgram extends string = typeof CROSSLINE_PROGRAM_ADDRESS,
   TAccountOwner extends string | AccountMeta<string> = string,
   TAccountConfig extends string | AccountMeta<string> = string,
   TAccountRound extends string | AccountMeta<string> = string,
@@ -121,7 +121,7 @@ export async function getClaimInstructionAsync<
   TAccountConfig extends InstructionAccountInput,
   TAccountRound extends InstructionAccountInput,
   TAccountBet extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof CROSSLINE_PROGRAM_ADDRESS,
 >(
   input: ClaimAsyncInput<
     TAccountOwner,
@@ -155,7 +155,7 @@ export async function getClaimInstructionAsync<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? TRAFFIC_BET_PROGRAM_ADDRESS;
+    config?.programAddress ?? CROSSLINE_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -243,7 +243,7 @@ export function getClaimInstruction<
   TAccountConfig extends InstructionAccountInput,
   TAccountRound extends InstructionAccountInput,
   TAccountBet extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof CROSSLINE_PROGRAM_ADDRESS,
 >(
   input: ClaimInput<TAccountOwner, TAccountConfig, TAccountRound, TAccountBet>,
   config?: {
@@ -270,7 +270,7 @@ export function getClaimInstruction<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? TRAFFIC_BET_PROGRAM_ADDRESS;
+    config?.programAddress ?? CROSSLINE_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -322,7 +322,7 @@ export function getClaimInstruction<
 }
 
 export type ParsedClaimInstruction<
-  TProgram extends string = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgram extends string = typeof CROSSLINE_PROGRAM_ADDRESS,
   TAccountMetas extends readonly AccountMeta[] = readonly AccountMeta[],
 > = {
   programAddress: Address<TProgram>;

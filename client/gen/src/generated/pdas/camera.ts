@@ -27,7 +27,7 @@ export async function findCameraPda(
 ): Promise<ProgramDerivedAddress> {
   const {
     programAddress:
-      programAddressInput = "DMJqUqf5cNcBFrUyzACK32mkox8pwVFesrxSZk9MtC3D" as Address<"DMJqUqf5cNcBFrUyzACK32mkox8pwVFesrxSZk9MtC3D">,
+      programAddressInput = "B6hniv7UgqUtVRVRqrm1dsp6ZRrohoVdGg1z9BUPDKo5" as Address<"B6hniv7UgqUtVRVRqrm1dsp6ZRrohoVdGg1z9BUPDKo5">,
   } = config;
   const programAddress =
     typeof programAddressInput === "string"

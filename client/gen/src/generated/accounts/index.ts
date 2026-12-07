@@ -6,6 +6,7 @@
  * @see https://github.com/codama-idl/codama
  */
 
+export * from "./allowance";
 export * from "./bet";
 export * from "./camera";
 export * from "./config";

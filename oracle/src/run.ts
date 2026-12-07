@@ -10,7 +10,6 @@ import {
   findCameraPda,
   findConfigPda,
   findRoundPda,
-  getCollectFeeInstructionAsync,
   getCreateRoundInstructionAsync,
   getSettleRoundInstruction,
   hexToBytes,
@@ -18,6 +17,7 @@ import {
   RoundStatus,
 } from '@traffic-bet/client';
 import { connect, hostKeypair, loadClips, loadRoundMaterial, nowSecs, numArg, signerAt, sleep } from './chain.ts';
+import { finishRound } from './finish.ts';
 
 const BET_SECS = numArg('bet-secs', 45);
 const MAX_ROUNDS = numArg('rounds', 0); // 0 = run forever
@@ -50,22 +50,8 @@ function pickCamera() {
 
 async function collectFees() {
   for (const id of [...feeQueue]) {
-    const round = await findRoundPda(id);
-    const state = await fetchRound(client.rpc, round);
-    const config = await fetchConfig(client.rpc, configPda);
-    const due = state.data.settledAt + config.data.challengeSecs;
-    if (state.data.status !== RoundStatus.Settled || state.data.fee === 0n || state.data.feeCollected) {
-      feeQueue.splice(feeQueue.indexOf(id), 1);
-      continue;
-    }
-    if (BigInt(nowSecs()) < due + 2n) continue;
-    const { camera, host } = clips.find((c) => c.camera === state.data.camera) ?? {};
-    if (!camera || !host) continue;
-    await client.sendTransaction([
-      await getCollectFeeInstructionAsync({ round, camera, host, treasury: config.data.treasury }),
-    ]);
-    feeQueue.splice(feeQueue.indexOf(id), 1);
-    console.log(`round ${id}: fee ${Number(state.data.fee) / 1e9} SOL split to host and treasury`);
+    const result = await finishRound(client, await findRoundPda(id), console.log);
+    if (result !== 'not-due') feeQueue.splice(feeQueue.indexOf(id), 1);
   }
 }
 

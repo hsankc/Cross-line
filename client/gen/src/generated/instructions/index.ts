@@ -7,13 +7,16 @@
  */
 
 export * from "./claim";
-export * from "./collectFee";
+export * from "./closeRound";
 export * from "./createRound";
 export * from "./expireRound";
 export * from "./initConfig";
-export * from "./payout";
+export * from "./payoutBatch";
 export * from "./placeBet";
+export * from "./placeBetFor";
 export * from "./registerCamera";
+export * from "./revokeAllowance";
+export * from "./setAllowance";
 export * from "./setCameraStatus";
 export * from "./settleRound";
 export * from "./updateConfig";

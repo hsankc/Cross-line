@@ -10,16 +10,10 @@ import {
   combineCodec,
   fixDecoderSize,
   fixEncoderSize,
-  getAddressDecoder,
-  getAddressEncoder,
   getBytesDecoder,
   getBytesEncoder,
-  getI64Decoder,
-  getI64Encoder,
   getStructDecoder,
   getStructEncoder,
-  getU16Decoder,
-  getU16Encoder,
   SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS,
   SolanaError,
   transformEncoder,
@@ -29,7 +23,6 @@ import {
   type FixedSizeCodec,
   type FixedSizeDecoder,
   type FixedSizeEncoder,
-  type HasAddress,
   type Instruction,
   type InstructionWithAccounts,
   type InstructionWithData,
@@ -46,7 +39,13 @@ import {
   type ResolvedInstructionAccountMeta,
 } from "@solana/program-client-core";
 import { findConfigPda } from "../pdas";
-import { TRAFFIC_BET_PROGRAM_ADDRESS } from "../programs";
+import { CROSSLINE_PROGRAM_ADDRESS } from "../programs";
+import {
+  getConfigParamsDecoder,
+  getConfigParamsEncoder,
+  type ConfigParams,
+  type ConfigParamsArgs,
+} from "../types";
 
 export const UPDATE_CONFIG_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([
   29, 158, 252, 191, 10, 83, 219, 99,
@@ -59,7 +58,7 @@ export function getUpdateConfigDiscriminatorBytes(): ReadonlyUint8Array {
 }
 
 export type UpdateConfigInstruction<
-  TProgram extends string = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgram extends string = typeof CROSSLINE_PROGRAM_ADDRESS,
   TAccountAdmin extends string | AccountMeta<string> = string,
   TAccountConfig extends string | AccountMeta<string> = string,
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
@@ -80,30 +79,16 @@ export type UpdateConfigInstruction<
 
 export type UpdateConfigInstructionData = {
   discriminator: ReadonlyUint8Array;
-  oracle: Address;
-  treasury: Address;
-  feeBps: number;
-  hostShareBps: number;
-  challengeSecs: bigint;
+  params: ConfigParams;
 };
 
-export type UpdateConfigInstructionDataArgs = {
-  oracle: Address | HasAddress;
-  treasury: Address | HasAddress;
-  feeBps: number;
-  hostShareBps: number;
-  challengeSecs: number | bigint;
-};
+export type UpdateConfigInstructionDataArgs = { params: ConfigParamsArgs };
 
 export function getUpdateConfigInstructionDataEncoder(): FixedSizeEncoder<UpdateConfigInstructionDataArgs> {
   return transformEncoder(
     getStructEncoder([
       ["discriminator", fixEncoderSize(getBytesEncoder(), 8)],
-      ["oracle", getAddressEncoder()],
-      ["treasury", getAddressEncoder()],
-      ["feeBps", getU16Encoder()],
-      ["hostShareBps", getU16Encoder()],
-      ["challengeSecs", getI64Encoder()],
+      ["params", getConfigParamsEncoder()],
     ]),
     (value) => ({ ...value, discriminator: UPDATE_CONFIG_DISCRIMINATOR }),
   );
@@ -112,11 +97,7 @@ export function getUpdateConfigInstructionDataEncoder(): FixedSizeEncoder<Update
 export function getUpdateConfigInstructionDataDecoder(): FixedSizeDecoder<UpdateConfigInstructionData> {
   return getStructDecoder([
     ["discriminator", fixDecoderSize(getBytesDecoder(), 8)],
-    ["oracle", getAddressDecoder()],
-    ["treasury", getAddressDecoder()],
-    ["feeBps", getU16Decoder()],
-    ["hostShareBps", getU16Decoder()],
-    ["challengeSecs", getI64Decoder()],
+    ["params", getConfigParamsDecoder()],
   ]);
 }
 
@@ -136,17 +117,13 @@ export type UpdateConfigAsyncInput<
 > = {
   admin: TAccountAdmin;
   config?: TAccountConfig;
-  oracle: UpdateConfigInstructionDataArgs["oracle"];
-  treasury: UpdateConfigInstructionDataArgs["treasury"];
-  feeBps: UpdateConfigInstructionDataArgs["feeBps"];
-  hostShareBps: UpdateConfigInstructionDataArgs["hostShareBps"];
-  challengeSecs: UpdateConfigInstructionDataArgs["challengeSecs"];
+  params: UpdateConfigInstructionDataArgs["params"];
 };
 
 export async function getUpdateConfigInstructionAsync<
   TAccountAdmin extends InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof CROSSLINE_PROGRAM_ADDRESS,
 >(
   input: UpdateConfigAsyncInput<TAccountAdmin, TAccountConfig>,
   config?: {
@@ -167,7 +144,7 @@ export async function getUpdateConfigInstructionAsync<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? TRAFFIC_BET_PROGRAM_ADDRESS;
+    config?.programAddress ?? CROSSLINE_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -222,17 +199,13 @@ export type UpdateConfigInput<
 > = {
   admin: TAccountAdmin;
   config: TAccountConfig;
-  oracle: UpdateConfigInstructionDataArgs["oracle"];
-  treasury: UpdateConfigInstructionDataArgs["treasury"];
-  feeBps: UpdateConfigInstructionDataArgs["feeBps"];
-  hostShareBps: UpdateConfigInstructionDataArgs["hostShareBps"];
-  challengeSecs: UpdateConfigInstructionDataArgs["challengeSecs"];
+  params: UpdateConfigInstructionDataArgs["params"];
 };
 
 export function getUpdateConfigInstruction<
   TAccountAdmin extends InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof CROSSLINE_PROGRAM_ADDRESS,
 >(
   input: UpdateConfigInput<TAccountAdmin, TAccountConfig>,
   config?: {
@@ -251,7 +224,7 @@ export function getUpdateConfigInstruction<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? TRAFFIC_BET_PROGRAM_ADDRESS;
+    config?.programAddress ?? CROSSLINE_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -296,7 +269,7 @@ export function getUpdateConfigInstruction<
 }
 
 export type ParsedUpdateConfigInstruction<
-  TProgram extends string = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgram extends string = typeof CROSSLINE_PROGRAM_ADDRESS,
   TAccountMetas extends readonly AccountMeta[] = readonly AccountMeta[],
 > = {
   programAddress: Address<TProgram>;

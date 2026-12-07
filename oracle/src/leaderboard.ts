@@ -5,7 +5,7 @@
 import { readdirSync } from 'node:fs';
 import type { Address } from '@solana/kit';
 import {
-  getBetDecoder, getBetSize, RoundStatus, Side, TRAFFIC_BET_PROGRAM_ADDRESS, type Round,
+  getBetDecoder, getBetSize, RoundStatus, Side, CROSSLINE_PROGRAM_ADDRESS, type Round,
 } from '@traffic-bet/client';
 import { ROOT, retry, signerAt, type OperatorClient } from './chain.ts';
 import { publishFiles, readEvidenceFile } from './publish.ts';
@@ -45,7 +45,7 @@ function payoutOf(round: Round, side: Side, amount: bigint): bigint {
 export async function recordRound(client: OperatorClient, address: Address, round: Round) {
   const key = round.id.toString();
   if (counted.has(key) || round.status === RoundStatus.Open) return;
-  const accounts = await retry(() => client.rpc.getProgramAccounts(TRAFFIC_BET_PROGRAM_ADDRESS, {
+  const accounts = await retry(() => client.rpc.getProgramAccounts(CROSSLINE_PROGRAM_ADDRESS, {
     commitment: 'confirmed', encoding: 'base64',
     filters: [{ dataSize: BigInt(getBetSize()) }, { memcmp: { offset: 8n, bytes: address, encoding: 'base58' } }],
   }).send());

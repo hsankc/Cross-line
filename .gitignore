@@ -19,3 +19,7 @@ oracle/models/*.onnx
 # Camera footage for the counting evaluation (third-party, not committed)
 eval/clips/
 eval/review/
+
+# Cloudflare Worker local secrets and build output
+blink/.dev.vars
+blink/.wrangler/

@@ -11,6 +11,8 @@ import {
   containsBytes,
   fixDecoderSize,
   fixEncoderSize,
+  getAddressDecoder,
+  getAddressEncoder,
   getBytesDecoder,
   getBytesEncoder,
   getConstantDecoder,
@@ -23,9 +25,11 @@ import {
   getU32Encoder,
   getU64Decoder,
   getU64Encoder,
+  type Address,
   type FixedSizeCodec,
   type FixedSizeDecoder,
   type FixedSizeEncoder,
+  type HasAddress,
   type ReadonlyUint8Array,
 } from "@solana/kit";
 import {
@@ -46,18 +50,30 @@ export function getRoundSettledEventDiscriminatorBytes(): ReadonlyUint8Array {
 
 export type RoundSettledEvent = {
   id: bigint;
+  camera: Address;
   count: number;
+  rangeLo: number;
+  rangeHi: number;
   winningSide: Side;
-  evidenceHash: ReadonlyUint8Array;
+  poolUnder: bigint;
+  poolRange: bigint;
+  poolOver: bigint;
   fee: bigint;
+  evidenceHash: ReadonlyUint8Array;
 };
 
 export type RoundSettledEventArgs = {
   id: number | bigint;
+  camera: Address | HasAddress;
   count: number;
+  rangeLo: number;
+  rangeHi: number;
   winningSide: SideArgs;
-  evidenceHash: ReadonlyUint8Array;
+  poolUnder: number | bigint;
+  poolRange: number | bigint;
+  poolOver: number | bigint;
   fee: number | bigint;
+  evidenceHash: ReadonlyUint8Array;
 };
 
 /** Gets the encoder for {@link RoundSettledEventArgs} event data. */
@@ -65,10 +81,16 @@ export function getRoundSettledEventEncoder(): FixedSizeEncoder<RoundSettledEven
   return getHiddenPrefixEncoder(
     getStructEncoder([
       ["id", getU64Encoder()],
+      ["camera", getAddressEncoder()],
       ["count", getU32Encoder()],
+      ["rangeLo", getU32Encoder()],
+      ["rangeHi", getU32Encoder()],
       ["winningSide", getSideEncoder()],
-      ["evidenceHash", fixEncoderSize(getBytesEncoder(), 32)],
+      ["poolUnder", getU64Encoder()],
+      ["poolRange", getU64Encoder()],
+      ["poolOver", getU64Encoder()],
       ["fee", getU64Encoder()],
+      ["evidenceHash", fixEncoderSize(getBytesEncoder(), 32)],
     ]),
     [getConstantEncoder(ROUND_SETTLED_EVENT_DISCRIMINATOR)],
   );
@@ -79,10 +101,16 @@ export function getRoundSettledEventDecoder(): FixedSizeDecoder<RoundSettledEven
   return getHiddenPrefixDecoder(
     getStructDecoder([
       ["id", getU64Decoder()],
+      ["camera", getAddressDecoder()],
       ["count", getU32Decoder()],
+      ["rangeLo", getU32Decoder()],
+      ["rangeHi", getU32Decoder()],
       ["winningSide", getSideDecoder()],
-      ["evidenceHash", fixDecoderSize(getBytesDecoder(), 32)],
+      ["poolUnder", getU64Decoder()],
+      ["poolRange", getU64Decoder()],
+      ["poolOver", getU64Decoder()],
       ["fee", getU64Decoder()],
+      ["evidenceHash", fixDecoderSize(getBytesDecoder(), 32)],
     ]),
     [getConstantDecoder(ROUND_SETTLED_EVENT_DISCRIMINATOR)],
   );

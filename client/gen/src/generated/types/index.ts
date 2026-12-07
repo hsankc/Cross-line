@@ -7,5 +7,6 @@
  */
 
 export * from "./cameraStatus";
+export * from "./configParams";
 export * from "./roundStatus";
 export * from "./side";

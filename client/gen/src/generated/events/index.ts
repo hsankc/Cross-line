@@ -6,11 +6,14 @@
  * @see https://github.com/codama-idl/codama
  */
 
+export * from "./allowanceRevoked";
+export * from "./allowanceSet";
+export * from "./betPaid";
 export * from "./betPlaced";
 export * from "./cameraRegistered";
 export * from "./cameraStatusChanged";
-export * from "./claimed";
-export * from "./feeCollected";
+export * from "./configUpdated";
+export * from "./roundClosed";
 export * from "./roundCreated";
 export * from "./roundSettled";
 export * from "./roundVoided";

@@ -17,6 +17,8 @@ import {
   getConstantEncoder,
   getHiddenPrefixDecoder,
   getHiddenPrefixEncoder,
+  getI64Decoder,
+  getI64Encoder,
   getStructDecoder,
   getStructEncoder,
   getU64Decoder,
@@ -47,15 +49,27 @@ export function getBetPlacedEventDiscriminatorBytes(): ReadonlyUint8Array {
 export type BetPlacedEvent = {
   roundId: bigint;
   owner: Address;
+  placedBy: Address;
   side: Side;
   amount: bigint;
+  position: bigint;
+  poolUnder: bigint;
+  poolRange: bigint;
+  poolOver: bigint;
+  at: bigint;
 };
 
 export type BetPlacedEventArgs = {
   roundId: number | bigint;
   owner: Address | HasAddress;
+  placedBy: Address | HasAddress;
   side: SideArgs;
   amount: number | bigint;
+  position: number | bigint;
+  poolUnder: number | bigint;
+  poolRange: number | bigint;
+  poolOver: number | bigint;
+  at: number | bigint;
 };
 
 /** Gets the encoder for {@link BetPlacedEventArgs} event data. */
@@ -64,8 +78,14 @@ export function getBetPlacedEventEncoder(): FixedSizeEncoder<BetPlacedEventArgs>
     getStructEncoder([
       ["roundId", getU64Encoder()],
       ["owner", getAddressEncoder()],
+      ["placedBy", getAddressEncoder()],
       ["side", getSideEncoder()],
       ["amount", getU64Encoder()],
+      ["position", getU64Encoder()],
+      ["poolUnder", getU64Encoder()],
+      ["poolRange", getU64Encoder()],
+      ["poolOver", getU64Encoder()],
+      ["at", getI64Encoder()],
     ]),
     [getConstantEncoder(BET_PLACED_EVENT_DISCRIMINATOR)],
   );
@@ -77,8 +97,14 @@ export function getBetPlacedEventDecoder(): FixedSizeDecoder<BetPlacedEvent> {
     getStructDecoder([
       ["roundId", getU64Decoder()],
       ["owner", getAddressDecoder()],
+      ["placedBy", getAddressDecoder()],
       ["side", getSideDecoder()],
       ["amount", getU64Decoder()],
+      ["position", getU64Decoder()],
+      ["poolUnder", getU64Decoder()],
+      ["poolRange", getU64Decoder()],
+      ["poolOver", getU64Decoder()],
+      ["at", getI64Decoder()],
     ]),
     [getConstantDecoder(BET_PLACED_EVENT_DISCRIMINATOR)],
   );

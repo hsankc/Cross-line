@@ -5,10 +5,11 @@ import { fileURLToPath } from 'node:url';
 import type { Address } from '@solana/kit';
 import {
   bytesToHex, CameraStatus, fetchAllMaybeCamera, fetchConfig, fetchMaybeRound, findCameraPda,
-  findConfigPda, findRoundPda, getCollectFeeInstructionAsync, getCreateRoundInstructionAsync,
+  findConfigPda, findRoundPda, getCreateRoundInstructionAsync,
   getSettleRoundInstruction, getVoidRoundInstructionAsync, hexToBytes, recount, RoundStatus, sha256Hex, type Evidence,
 } from '@traffic-bet/client';
 import { connect, nowSecs, numArg, PUBLIC_DIR, retry, ROOT, signerAt, sleep } from './chain.ts';
+import { finishRound } from './finish.ts';
 import { loadLegacyClips, loadWorldClips, type ReplayClip } from './replay-catalog.ts';
 import { createShowFeed } from './show-feed.ts';
 import { suggestRange } from './stats.ts';
@@ -136,19 +137,8 @@ async function runShow(candidates: Candidate[]) {
 
   async function collectDue() {
     for (const round of feeQueue) {
-      const state = await fetchMaybeRound(client.rpc, round, confirmed);
-      if (!state.exists) continue;
-      const data = state.data;
-      if (data.status !== RoundStatus.Settled || data.fee === 0n || data.feeCollected) {
-        feeQueue.delete(round);
-        continue;
-      }
-      if (BigInt(nowSecs()) < data.settledAt + config.challengeSecs + 2n) continue;
-      await client.sendTransaction([await getCollectFeeInstructionAsync({
-        round, camera: data.camera, host: data.host, treasury: config.treasury,
-      })]);
-      feeQueue.delete(round);
-      console.log(`round ${data.id}: fee split to host and treasury`);
+      const result = await finishRound(client, round, console.log);
+      if (result !== 'not-due') feeQueue.delete(round);
     }
   }
 

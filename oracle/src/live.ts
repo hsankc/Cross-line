@@ -21,7 +21,6 @@ import {
   findCameraPda,
   findConfigPda,
   findRoundPda,
-  getCollectFeeInstructionAsync,
   getCreateRoundInstructionAsync,
   getExpireRoundInstruction,
   getSettleRoundInstruction,
@@ -32,6 +31,7 @@ import {
 } from '@traffic-bet/client';
 import type { Address } from '@solana/kit';
 import { connect, nowSecs, numArg, retry, signerAt, sleep } from './chain.ts';
+import { finishRound } from './finish.ts';
 import { loadLiveCameras, liveHostKeypair, type LiveCamera } from './live-config.ts';
 import { countClip } from './pipeline.ts';
 import { probeVideo } from './frames.ts';
@@ -150,22 +150,8 @@ const feeQueue: { id: bigint; live: LiveCam }[] = [];
 
 async function collectFees() {
   for (const entry of [...feeQueue]) {
-    const round = await findRoundPda(entry.id);
-    const state = await fetchRound(client.rpc, round, confirmed);
-    const config = await fetchConfig(client.rpc, configPda, confirmed);
-    const drop = () => feeQueue.splice(feeQueue.indexOf(entry), 1);
-    if (state.data.status !== RoundStatus.Settled || state.data.fee === 0n || state.data.feeCollected) {
-      drop();
-      continue;
-    }
-    if (BigInt(nowSecs()) < state.data.settledAt + config.data.challengeSecs + 2n) continue;
-    await client.sendTransaction([
-      await getCollectFeeInstructionAsync({
-        round, camera: entry.live.address, host: entry.live.host, treasury: config.data.treasury,
-      }),
-    ]);
-    drop();
-    console.log(`${stamp()} round ${entry.id}: fee ${Number(state.data.fee) / 1e9} SOL split to host and treasury`);
+    const result = await finishRound(client, await findRoundPda(entry.id), (line) => console.log(`${stamp()} ${line}`));
+    if (result !== 'not-due') feeQueue.splice(feeQueue.indexOf(entry), 1);
   }
 }
 

@@ -1,0 +1,9 @@
+# Crossline API (Solana Actions / Blinks). DEMO: devnet, test SOL only.
+# Deploy: npx wrangler login (once), then: npx wrangler secret put RPC_URL ; npm -w blink run deploy
+name = "crossline-api"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+SITE_URL = "https://hsankc.github.io/Cross-line/"

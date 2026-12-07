@@ -42,8 +42,8 @@ import {
   type ResolvedInstructionAccount,
   type ResolvedInstructionAccountMeta,
 } from "@solana/program-client-core";
-import { findPlaceBetBetPda } from "../pdas";
-import { TRAFFIC_BET_PROGRAM_ADDRESS } from "../programs";
+import { findConfigPda, findPlaceBetBetPda } from "../pdas";
+import { CROSSLINE_PROGRAM_ADDRESS } from "../programs";
 import {
   getSideDecoder,
   getSideEncoder,
@@ -60,8 +60,9 @@ export function getPlaceBetDiscriminatorBytes(): ReadonlyUint8Array {
 }
 
 export type PlaceBetInstruction<
-  TProgram extends string = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgram extends string = typeof CROSSLINE_PROGRAM_ADDRESS,
   TAccountBettor extends string | AccountMeta<string> = string,
+  TAccountConfig extends string | AccountMeta<string> = string,
   TAccountRound extends string | AccountMeta<string> = string,
   TAccountBet extends string | AccountMeta<string> = string,
   TAccountSystemProgram extends string | AccountMeta<string> =
@@ -75,6 +76,9 @@ export type PlaceBetInstruction<
         ? WritableSignerAccount<TAccountBettor> &
             AccountSignerMeta<TAccountBettor>
         : TAccountBettor,
+      TAccountConfig extends string
+        ? ReadonlyAccount<TAccountConfig>
+        : TAccountConfig,
       TAccountRound extends string
         ? WritableAccount<TAccountRound>
         : TAccountRound,
@@ -90,11 +94,13 @@ export type PlaceBetInstructionData = {
   discriminator: ReadonlyUint8Array;
   side: Side;
   amount: bigint;
+  minPayout: bigint;
 };
 
 export type PlaceBetInstructionDataArgs = {
   side: SideArgs;
   amount: number | bigint;
+  minPayout: number | bigint;
 };
 
 export function getPlaceBetInstructionDataEncoder(): FixedSizeEncoder<PlaceBetInstructionDataArgs> {
@@ -103,6 +109,7 @@ export function getPlaceBetInstructionDataEncoder(): FixedSizeEncoder<PlaceBetIn
       ["discriminator", fixEncoderSize(getBytesEncoder(), 8)],
       ["side", getSideEncoder()],
       ["amount", getU64Encoder()],
+      ["minPayout", getU64Encoder()],
     ]),
     (value) => ({ ...value, discriminator: PLACE_BET_DISCRIMINATOR }),
   );
@@ -113,6 +120,7 @@ export function getPlaceBetInstructionDataDecoder(): FixedSizeDecoder<PlaceBetIn
     ["discriminator", fixDecoderSize(getBytesDecoder(), 8)],
     ["side", getSideDecoder()],
     ["amount", getU64Decoder()],
+    ["minPayout", getU64Decoder()],
   ]);
 }
 
@@ -128,28 +136,33 @@ export function getPlaceBetInstructionDataCodec(): FixedSizeCodec<
 
 export type PlaceBetAsyncInput<
   TAccountBettor extends InstructionSignerInput = InstructionSignerInput,
+  TAccountConfig extends InstructionAccountInput = InstructionAccountInput,
   TAccountRound extends InstructionAccountInput = InstructionAccountInput,
   TAccountBet extends InstructionAccountInput = InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput =
     InstructionAccountInput,
 > = {
   bettor: TAccountBettor;
+  config?: TAccountConfig;
   round: TAccountRound;
   bet?: TAccountBet;
   systemProgram?: TAccountSystemProgram;
   side: PlaceBetInstructionDataArgs["side"];
   amount: PlaceBetInstructionDataArgs["amount"];
+  minPayout: PlaceBetInstructionDataArgs["minPayout"];
 };
 
 export async function getPlaceBetInstructionAsync<
   TAccountBettor extends InstructionSignerInput,
+  TAccountConfig extends InstructionAccountInput,
   TAccountRound extends InstructionAccountInput,
   TAccountBet extends InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof CROSSLINE_PROGRAM_ADDRESS,
 >(
   input: PlaceBetAsyncInput<
     TAccountBettor,
+    TAccountConfig,
     TAccountRound,
     TAccountBet,
     TAccountSystemProgram
@@ -163,6 +176,10 @@ export async function getPlaceBetInstructionAsync<
     ResolvedInstructionAccountMeta<
       TAccountBettor,
       InstructionAccountInputAddress<TAccountBettor>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountConfig,
+      InstructionAccountInputAddress<TAccountConfig>
     >,
     ResolvedInstructionAccountMeta<
       TAccountRound,
@@ -180,7 +197,7 @@ export async function getPlaceBetInstructionAsync<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? TRAFFIC_BET_PROGRAM_ADDRESS;
+    config?.programAddress ?? CROSSLINE_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -192,6 +209,7 @@ export async function getPlaceBetInstructionAsync<
   // Original accounts.
   const originalAccounts = {
     bettor: { value: input.bettor ?? null, isSigner: true, isWritable: true },
+    config: { value: input.config ?? null, isSigner: false, isWritable: false },
     round: { value: input.round ?? null, isSigner: false, isWritable: true },
     bet: { value: input.bet ?? null, isSigner: false, isWritable: true },
     systemProgram: {
@@ -209,6 +227,9 @@ export async function getPlaceBetInstructionAsync<
   const args = { ...input };
 
   // Resolve default values.
+  if (!accounts.config.value) {
+    accounts.config.value = await findConfigPda({ programAddress });
+  }
   if (!accounts.bet.value) {
     accounts.bet.value = await findPlaceBetBetPda(
       {
@@ -232,6 +253,7 @@ export async function getPlaceBetInstructionAsync<
   return Object.freeze({
     accounts: [
       getAccountMeta("bettor", accounts.bettor),
+      getAccountMeta("config", accounts.config),
       getAccountMeta("round", accounts.round),
       getAccountMeta("bet", accounts.bet),
       getAccountMeta("systemProgram", accounts.systemProgram),
@@ -245,6 +267,10 @@ export async function getPlaceBetInstructionAsync<
     ResolvedInstructionAccountMeta<
       TAccountBettor,
       InstructionAccountInputAddress<TAccountBettor>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountConfig,
+      InstructionAccountInputAddress<TAccountConfig>
     >,
     ResolvedInstructionAccountMeta<
       TAccountRound,
@@ -263,28 +289,33 @@ export async function getPlaceBetInstructionAsync<
 
 export type PlaceBetInput<
   TAccountBettor extends InstructionSignerInput = InstructionSignerInput,
+  TAccountConfig extends InstructionAccountInput = InstructionAccountInput,
   TAccountRound extends InstructionAccountInput = InstructionAccountInput,
   TAccountBet extends InstructionAccountInput = InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput =
     InstructionAccountInput,
 > = {
   bettor: TAccountBettor;
+  config: TAccountConfig;
   round: TAccountRound;
   bet: TAccountBet;
   systemProgram?: TAccountSystemProgram;
   side: PlaceBetInstructionDataArgs["side"];
   amount: PlaceBetInstructionDataArgs["amount"];
+  minPayout: PlaceBetInstructionDataArgs["minPayout"];
 };
 
 export function getPlaceBetInstruction<
   TAccountBettor extends InstructionSignerInput,
+  TAccountConfig extends InstructionAccountInput,
   TAccountRound extends InstructionAccountInput,
   TAccountBet extends InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof CROSSLINE_PROGRAM_ADDRESS,
 >(
   input: PlaceBetInput<
     TAccountBettor,
+    TAccountConfig,
     TAccountRound,
     TAccountBet,
     TAccountSystemProgram
@@ -297,6 +328,10 @@ export function getPlaceBetInstruction<
   ResolvedInstructionAccountMeta<
     TAccountBettor,
     InstructionAccountInputAddress<TAccountBettor>
+  >,
+  ResolvedInstructionAccountMeta<
+    TAccountConfig,
+    InstructionAccountInputAddress<TAccountConfig>
   >,
   ResolvedInstructionAccountMeta<
     TAccountRound,
@@ -313,7 +348,7 @@ export function getPlaceBetInstruction<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? TRAFFIC_BET_PROGRAM_ADDRESS;
+    config?.programAddress ?? CROSSLINE_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -325,6 +360,7 @@ export function getPlaceBetInstruction<
   // Original accounts.
   const originalAccounts = {
     bettor: { value: input.bettor ?? null, isSigner: true, isWritable: true },
+    config: { value: input.config ?? null, isSigner: false, isWritable: false },
     round: { value: input.round ?? null, isSigner: false, isWritable: true },
     bet: { value: input.bet ?? null, isSigner: false, isWritable: true },
     systemProgram: {
@@ -350,6 +386,7 @@ export function getPlaceBetInstruction<
   return Object.freeze({
     accounts: [
       getAccountMeta("bettor", accounts.bettor),
+      getAccountMeta("config", accounts.config),
       getAccountMeta("round", accounts.round),
       getAccountMeta("bet", accounts.bet),
       getAccountMeta("systemProgram", accounts.systemProgram),
@@ -363,6 +400,10 @@ export function getPlaceBetInstruction<
     ResolvedInstructionAccountMeta<
       TAccountBettor,
       InstructionAccountInputAddress<TAccountBettor>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountConfig,
+      InstructionAccountInputAddress<TAccountConfig>
     >,
     ResolvedInstructionAccountMeta<
       TAccountRound,
@@ -380,15 +421,16 @@ export function getPlaceBetInstruction<
 }
 
 export type ParsedPlaceBetInstruction<
-  TProgram extends string = typeof TRAFFIC_BET_PROGRAM_ADDRESS,
+  TProgram extends string = typeof CROSSLINE_PROGRAM_ADDRESS,
   TAccountMetas extends readonly AccountMeta[] = readonly AccountMeta[],
 > = {
   programAddress: Address<TProgram>;
   accounts: {
     bettor: TAccountMetas[0];
-    round: TAccountMetas[1];
-    bet: TAccountMetas[2];
-    systemProgram: TAccountMetas[3];
+    config: TAccountMetas[1];
+    round: TAccountMetas[2];
+    bet: TAccountMetas[3];
+    systemProgram: TAccountMetas[4];
   };
   data: PlaceBetInstructionData;
 };
@@ -401,12 +443,12 @@ export function parsePlaceBetInstruction<
     InstructionWithAccounts<TAccountMetas> &
     InstructionWithData<ReadonlyUint8Array>,
 ): ParsedPlaceBetInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 4) {
+  if (instruction.accounts.length < 5) {
     throw new SolanaError(
       SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS,
       {
         actualAccountMetas: instruction.accounts.length,
-        expectedAccountMetas: 4,
+        expectedAccountMetas: 5,
       },
     );
   }
@@ -420,6 +462,7 @@ export function parsePlaceBetInstruction<
     programAddress: instruction.programAddress,
     accounts: {
       bettor: getNextAccount(),
+      config: getNextAccount(),
       round: getNextAccount(),
       bet: getNextAccount(),
       systemProgram: getNextAccount(),

@@ -17,8 +17,6 @@ import {
   fixEncoderSize,
   getAddressDecoder,
   getAddressEncoder,
-  getBooleanDecoder,
-  getBooleanEncoder,
   getBytesDecoder,
   getBytesEncoder,
   getI64Decoder,
@@ -76,7 +74,9 @@ export type Round = {
   id: bigint;
   camera: Address;
   host: Address;
-  /** sha256 of the clip, committed before betting opens. */
+  /** Pays the rent of this account and gets it back on `close_round`. */
+  payer: Address;
+  /** sha256 of the stream segment list, committed before betting opens. */
   clipHash: ReadonlyUint8Array;
   rangeLo: number;
   rangeHi: number;
@@ -92,10 +92,15 @@ export type Round = {
   poolUnder: bigint;
   poolRange: bigint;
   poolOver: bigint;
+  /** Fee owed to host and treasury; set at settlement, paid on close. */
   fee: bigint;
-  feeCollected: boolean;
   settledAt: bigint;
+  /** Distinct wallets that bet. */
   bettors: number;
+  /** Bet accounts not yet paid and closed. */
+  openBets: number;
+  /** Lamports paid to bettors so far (winnings and refunds). */
+  paidOut: bigint;
   bump: number;
 };
 
@@ -103,7 +108,9 @@ export type RoundArgs = {
   id: number | bigint;
   camera: Address | HasAddress;
   host: Address | HasAddress;
-  /** sha256 of the clip, committed before betting opens. */
+  /** Pays the rent of this account and gets it back on `close_round`. */
+  payer: Address | HasAddress;
+  /** sha256 of the stream segment list, committed before betting opens. */
   clipHash: ReadonlyUint8Array;
   rangeLo: number;
   rangeHi: number;
@@ -119,10 +126,15 @@ export type RoundArgs = {
   poolUnder: number | bigint;
   poolRange: number | bigint;
   poolOver: number | bigint;
+  /** Fee owed to host and treasury; set at settlement, paid on close. */
   fee: number | bigint;
-  feeCollected: boolean;
   settledAt: number | bigint;
+  /** Distinct wallets that bet. */
   bettors: number;
+  /** Bet accounts not yet paid and closed. */
+  openBets: number;
+  /** Lamports paid to bettors so far (winnings and refunds). */
+  paidOut: number | bigint;
   bump: number;
 };
 
@@ -134,6 +146,7 @@ export function getRoundEncoder(): Encoder<RoundArgs> {
       ["id", getU64Encoder()],
       ["camera", getAddressEncoder()],
       ["host", getAddressEncoder()],
+      ["payer", getAddressEncoder()],
       ["clipHash", fixEncoderSize(getBytesEncoder(), 32)],
       ["rangeLo", getU32Encoder()],
       ["rangeHi", getU32Encoder()],
@@ -149,9 +162,10 @@ export function getRoundEncoder(): Encoder<RoundArgs> {
       ["poolRange", getU64Encoder()],
       ["poolOver", getU64Encoder()],
       ["fee", getU64Encoder()],
-      ["feeCollected", getBooleanEncoder()],
       ["settledAt", getI64Encoder()],
       ["bettors", getU32Encoder()],
+      ["openBets", getU32Encoder()],
+      ["paidOut", getU64Encoder()],
       ["bump", getU8Encoder()],
     ]),
     (value) => ({ ...value, discriminator: ROUND_DISCRIMINATOR }),
@@ -165,6 +179,7 @@ export function getRoundDecoder(): Decoder<Round> {
     ["id", getU64Decoder()],
     ["camera", getAddressDecoder()],
     ["host", getAddressDecoder()],
+    ["payer", getAddressDecoder()],
     ["clipHash", fixDecoderSize(getBytesDecoder(), 32)],
     ["rangeLo", getU32Decoder()],
     ["rangeHi", getU32Decoder()],
@@ -180,9 +195,10 @@ export function getRoundDecoder(): Decoder<Round> {
     ["poolRange", getU64Decoder()],
     ["poolOver", getU64Decoder()],
     ["fee", getU64Decoder()],
-    ["feeCollected", getBooleanDecoder()],
     ["settledAt", getI64Decoder()],
     ["bettors", getU32Decoder()],
+    ["openBets", getU32Decoder()],
+    ["paidOut", getU64Decoder()],
     ["bump", getU8Decoder()],
   ]);
 }

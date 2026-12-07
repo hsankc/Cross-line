@@ -69,13 +69,11 @@ export type Camera = {
   discriminator: ReadonlyUint8Array;
   host: Address;
   name: string;
-  /**
-   * ISO 3166-1 alpha-2 country code, e.g. b"JP". Used by clients to hide
-   * cameras near the viewer.
-   */
+  /** ISO 3166-1 alpha-2 country code, e.g. b"US". */
   country: ReadonlyUint8Array;
   status: CameraStatus;
   rounds: bigint;
+  /** Lamports paid to the host from round fees. */
   earned: bigint;
   registeredAt: bigint;
   bump: number;
@@ -84,13 +82,11 @@ export type Camera = {
 export type CameraArgs = {
   host: Address | HasAddress;
   name: string;
-  /**
-   * ISO 3166-1 alpha-2 country code, e.g. b"JP". Used by clients to hide
-   * cameras near the viewer.
-   */
+  /** ISO 3166-1 alpha-2 country code, e.g. b"US". */
   country: ReadonlyUint8Array;
   status: CameraStatusArgs;
   rounds: number | bigint;
+  /** Lamports paid to the host from round fees. */
   earned: number | bigint;
   registeredAt: number | bigint;
   bump: number;

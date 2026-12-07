@@ -66,6 +66,8 @@ export type Bet = {
   side: Side;
   amount: bigint;
   placedAt: bigint;
+  /** The owner, or the agent that placed it from the owner's allowance. */
+  placedBy: Address;
   bump: number;
 };
 
@@ -75,6 +77,8 @@ export type BetArgs = {
   side: SideArgs;
   amount: number | bigint;
   placedAt: number | bigint;
+  /** The owner, or the agent that placed it from the owner's allowance. */
+  placedBy: Address | HasAddress;
   bump: number;
 };
 
@@ -88,6 +92,7 @@ export function getBetEncoder(): FixedSizeEncoder<BetArgs> {
       ["side", getSideEncoder()],
       ["amount", getU64Encoder()],
       ["placedAt", getI64Encoder()],
+      ["placedBy", getAddressEncoder()],
       ["bump", getU8Encoder()],
     ]),
     (value) => ({ ...value, discriminator: BET_DISCRIMINATOR }),
@@ -103,6 +108,7 @@ export function getBetDecoder(): FixedSizeDecoder<Bet> {
     ["side", getSideDecoder()],
     ["amount", getU64Decoder()],
     ["placedAt", getI64Decoder()],
+    ["placedBy", getAddressDecoder()],
     ["bump", getU8Decoder()],
   ]);
 }
@@ -182,5 +188,5 @@ export async function fetchAllMaybeBet(
 }
 
 export function getBetSize(): number {
-  return 90;
+  return 122;
 }
