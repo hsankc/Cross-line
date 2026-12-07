@@ -10,6 +10,8 @@ import {
 } from '@traffic-bet/client';
 import { connect, nowSecs, numArg, PUBLIC_DIR, retry, ROOT, signerAt, sleep } from './chain.ts';
 import { finishAgain, finishRound } from './finish.ts';
+import { addRecord, HISTORY_PATH, parseHistory, recordOf } from './market-history.ts';
+import { publishFiles, readEvidenceFile, syncEvidence } from './publish.ts';
 import { loadLegacyClips, loadWorldClips, type ReplayClip } from './replay-catalog.ts';
 import { createShowFeed } from './show-feed.ts';
 import { suggestRange } from './stats.ts';
@@ -173,6 +175,21 @@ async function runShow(candidates: Candidate[]) {
     throw new Error(`Could not confirm opening round ${id}`);
   }
 
+  // Open data: each finished round goes to market/history.json on the evidence branch, marked as a
+  // replay. One update at a time, so two rounds never overwrite each other's record.
+  let synced: Promise<void> | undefined;
+  let historyChain: Promise<void> = Promise.resolve();
+  function publishHistory(round: Address, cam: string) {
+    historyChain = historyChain.then(async () => {
+      await (synced ??= syncEvidence());
+      const state = await retry(() => fetchMaybeRound(client.rpc, round, confirmed));
+      if (!state.exists) return;
+      const record = { ...recordOf(state.data, cam), replay: true as const };
+      const history = addRecord(parseHistory(await readEvidenceFile(HISTORY_PATH).catch(() => undefined)), record, nowSecs());
+      await publishFiles([{ path: HISTORY_PATH, data: JSON.stringify(history) }], { message: `replay round ${state.data.id} (DEMO)` });
+    }).catch(error => console.error(`history: ${(error as Error).message.slice(0, 120)}`));
+  }
+
   async function settle(round: Address, clip: ReplayClip, hash: string, deadline: number) {
     const instruction = getSettleRoundInstruction({
       oracle: client.payer, config: configPda, round, count: clip.expected, evidenceHash: hexToBytes(hash),
@@ -251,6 +268,7 @@ async function runShow(candidates: Candidate[]) {
         feeQueue.add(round);
       }
       console.log(`round ${id}: ${outcome}${settled ? ` (${clip.expected} vehicles, evidence ${material.evidenceSha.slice(0, 12)})` : ''}`);
+      publishHistory(round, clip.name);
       await collectDue().catch(error => console.error(`fees: ${(error as Error).message}`));
     }
     for (let attempt = 0; attempt < 12 && feeQueue.size; attempt++) {

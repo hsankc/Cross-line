@@ -16,6 +16,7 @@ import { signerFromFile } from '@solana/kit-plugin-signer';
 import {
   fetchConfig, fetchMaybeAllowance, fetchMaybeBet, fetchMaybeCamera, fetchMaybeRound, findAllowancePda,
   findBetPda, findConfigPda, findRoundPda, getAllowanceSize, getPlaceBetForInstructionAsync, RoundStatus, Side, type Round,
+  getCrosslineErrorMessage, type CrosslineError,
 } from '../client/src/index.ts';
 import { trafficStreams } from '../client/src/live-video.ts';
 import { decide, modelProbabilities, type PastRound } from './model.ts';
@@ -38,6 +39,11 @@ function reason(error: unknown) {
   const seen = new Set<unknown>();
   for (let e: unknown = error; e && !seen.has(e); e = (e as { cause?: unknown }).cause) {
     seen.add(e);
+    // Program errors carry their number in context.code (6000 and up); name them with the generated client.
+    const programCode = (e as { context?: { code?: unknown } }).context?.code;
+    if (typeof programCode === 'number' && programCode >= 6000) {
+      return `${getCrosslineErrorMessage(programCode as CrosslineError) ?? 'program error'} (${programCode})`;
+    }
     const text = JSON.stringify((e as { context?: unknown }).context ?? {}) + String((e as Error).message ?? '');
     const code = /Error Code: (\w+)/.exec(text)?.[1] ?? /custom program error: (0x[0-9a-f]+)/i.exec(text)?.[1];
     if (code) return code;

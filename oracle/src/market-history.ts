@@ -22,6 +22,8 @@ export interface MarketRecord {
   bettors: number;
   /** Unix seconds when betting closed. */
   closedAt: number;
+  /** Set for replay-show rounds: a recorded clip, counted before the round opened. The market itself is real. */
+  replay?: true;
 }
 
 export interface MarketHistory {
