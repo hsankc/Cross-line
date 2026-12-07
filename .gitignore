@@ -23,3 +23,4 @@ eval/review/
 # Cloudflare Worker local secrets and build output
 blink/.dev.vars
 blink/.wrangler/
+crossline-secrets.tar.gz
