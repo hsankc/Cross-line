@@ -121,7 +121,9 @@ function card(env: Env, market: Market | undefined, origin: string) {
   const { round } = market;
   const where = market.camera ? `${market.camera.title}, ${market.camera.city}` : 'a live traffic camera';
   const left = Math.max(0, Number(round.betsCloseAt) - nowSecs());
-  const base = `${origin}/api/actions/bet`;
+  // Relative hrefs resolve against the URL the client fetched, so they stay https behind a tunnel or proxy.
+  void origin;
+  const base = '/api/actions/bet';
   return {
     type: 'action',
     icon,
@@ -200,6 +202,9 @@ async function marketsJson(env: Env) {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    // Behind a tunnel or proxy the worker sees http; the client used the forwarded scheme and host.
+    const proto = request.headers.get('x-forwarded-proto') ?? url.protocol.replace(':', '');
+    const origin = `${proto}://${request.headers.get('host') ?? url.host}`;
     if (request.method === 'OPTIONS') return new Response(null, { headers: ACTION_HEADERS });
     try {
       if (url.pathname === '/actions.json') {
@@ -209,7 +214,7 @@ export default {
         return json(await marketsJson(env), 200, { 'Cache-Control': 'no-store' });
       }
       if (url.pathname === '/api/actions/bet' && request.method === 'GET') {
-        return json(card(env, await currentMarket(env), url.origin), 200, { 'Cache-Control': 'no-store' });
+        return json(card(env, await currentMarket(env), origin), 200, { 'Cache-Control': 'no-store' });
       }
       if (url.pathname === '/api/actions/bet' && request.method === 'POST') {
         const side = url.searchParams.get('side') as OddsSide;
@@ -224,7 +229,7 @@ export default {
       }
       if (url.pathname === '/' || url.pathname === '/bet') {
         // Browsers opening the link land on the Blink rendered by dial.to.
-        return Response.redirect(`https://dial.to/?action=solana-action:${encodeURIComponent(`${url.origin}/api/actions/bet`)}&cluster=devnet`, 302);
+        return Response.redirect(`https://dial.to/?action=solana-action:${encodeURIComponent(`${origin}/api/actions/bet`)}&cluster=devnet`, 302);
       }
       return json({ message: 'Not found' }, 404);
     } catch (error) {

@@ -214,11 +214,13 @@ async function runShow(candidates: Candidate[]) {
           console.log(`round ${roundCount - 1n} is still open from an earlier run: voiding it (refunds)`);
           const voidIx = await getVoidRoundInstructionAsync({ admin: client.payer, round: previous });
           await retry(() => client.sendTransaction([voidIx]));
-        } else if (!state.exists) {
-          throw new Error(`Previous round ${roundCount - 1n} not found`);
+          feeQueue.add(previous);
         }
-        const lastHash = bytesToHex(state.data.clipHash);
-        lastClip = pool.find(({ clip }) => clip.sha256 === lastHash)?.clip.id;
+        // A missing previous round was paid out and closed (close_round returns its rent).
+        if (state.exists) {
+          const lastHash = bytesToHex(state.data.clipHash);
+          lastClip = pool.find(({ clip }) => clip.sha256 === lastHash)?.clip.id;
+        }
       }
       const { candidate: { clip, camera }, material } = await pickClip(pool, lastClip);
       const [lo, hi] = replayRange(counts);

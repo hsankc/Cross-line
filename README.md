@@ -252,6 +252,8 @@ anchor build && cargo test -p crossline
 
 Checked by the script afterwards: the round account and all three bet accounts are closed. Wallet B received 0.0686 SOL for its 0.03 SOL stake (0.07 SOL pool minus the 2% fee), +0.038595 SOL net after its transaction fee. Wallet A lost its 0.03 SOL stake and got its bet rent back. Two bets that should fail were sent and rejected by the program: one with a `min_payout` higher than the pool could pay, and an agent bet of 0.05 SOL over its 0.02 SOL cap. The log is reproduced by `CLUSTER=devnet npx tsx oracle/src/e2e-devnet.ts`.
 
+**A bet through the Blink.** [`oracle/src/blink-check.ts`](oracle/src/blink-check.ts) does what a wallet does with the Action. It fetches the card from the public address, POSTs a wallet address, signs the transaction the worker returned and sends it. Round #3, 0.01 SOL on Range from a demo wallet: [5F6hoc5z…](https://explorer.solana.com/tx/5F6hoc5zK7hYeFrmWbJs1zTrAT9Bhca9svK6niFFgwgaYsKg5itH5wnatYtXCpgpf9UfXbizaSeFFjTrpNab76XQ?cluster=devnet).
+
 ## Why Solana
 
 - **Fast rounds.** A bet has to land before an on-chain cutoff 45 seconds after the round opens. Short slots and fast confirmation make an 80-second market practical.
