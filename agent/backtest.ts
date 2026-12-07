@@ -2,7 +2,7 @@
 // Walks the rounds in the order they closed. For each one the model sees only rounds that
 // closed earlier, decides with the pools at close, and is paid with the program's payout math
 // (its own stake joins the pool). Also scores the model's and the crowd's probabilities.
-// Usage: npx tsx agent/backtest.ts [app/public/data/dev3pack-rounds.json] [--min-edge 0.1] [--md]
+// Usage: npx tsx agent/backtest.ts [app/public/data/archive-rounds.json] [--min-edge 0.1] [--md]
 import { readFileSync } from 'node:fs';
 import { quote, type OddsSide, type Pools } from '../client/src/odds.ts';
 import { decide, modelProbabilities, type PastRound } from './model.ts';
@@ -13,7 +13,7 @@ const arg = (name: string, fallback: string) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? process.argv[i + 1] : fallback;
 };
-const file = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'app/public/data/dev3pack-rounds.json';
+const file = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'app/public/data/archive-rounds.json';
 const MIN_EDGE = Number(arg('min-edge', '0.1'));
 const FEE_BPS = 200;
 const SOL = 1_000_000_000n;

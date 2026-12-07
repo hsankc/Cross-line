@@ -12,8 +12,8 @@ import {
 } from './statsData';
 
 const historyUrl = `${EVIDENCE_BASE}market/history.json`;
-/** Dev3pack rounds of the previous program, read back from devnet by oracle/src/import-dev3pack.ts. */
-const archiveUrl = `${import.meta.env.BASE_URL}data/dev3pack-rounds.json`;
+/** Rounds of the first version (previous program), read back from devnet by oracle/src/import-dev3pack.ts. */
+const archiveUrl = `${import.meta.env.BASE_URL}data/archive-rounds.json`;
 type Source = 'live' | 'archive';
 const demoHistory = mockMarketHistory();
 const sideKeys = { under: 'side.Under', range: 'side.Range', over: 'side.Over' } as const;
@@ -179,7 +179,7 @@ function MarketReport({ rounds, archive = false }: Pick<MarketHistory, 'rounds'>
   );
 }
 
-/** Findings from the Dev3pack archive; the numbers come from the data, the model figures from agent/backtest.ts. */
+/** Findings from the first-version archive; the numbers come from the data, the model figures from agent/backtest.ts. */
 function Findings({ rounds }: Pick<MarketHistory, 'rounds'>) {
   const t = useT();
   const { lang } = usePrefs();

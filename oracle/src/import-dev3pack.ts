@@ -72,16 +72,16 @@ const rounds: MarketRecord[] = finished.map(({ id, cam, lo, hi, count, win, pool
 const history: MarketHistory & { source: string } = {
   version: 1,
   updatedAt: Math.floor(Date.now() / 1000),
-  source: `Dev3pack hackathon rounds (27-29 Nov 2026) of the previous program traffic_bet ${OLD_PROGRAM} on devnet. Most stakes were placed by labelled demo bots.`,
+  source: `Rounds of the first version of Crossline (27-29 Nov 2026), played on the previous program traffic_bet ${OLD_PROGRAM} on devnet. Most stakes were placed by labelled demo bots.`,
   rounds,
 };
 const dir = new URL('app/public/data/', ROOT);
 mkdirSync(dir, { recursive: true });
-writeFileSync(new URL('dev3pack-rounds.json', dir), `${JSON.stringify(history)}\n`);
+writeFileSync(new URL('archive-rounds.json', dir), `${JSON.stringify(history)}\n`);
 
 const settled = rounds.filter(r => r.win);
 const volume = rounds.reduce((s, r) => s + r.pools[0] + r.pools[1] + r.pools[2], 0);
 console.log(`${all.length} round accounts, ${finished.length} finished (${settled.length} settled, ${finished.length - settled.length} void), ${all.length - finished.length} still open`);
 console.log(`${cameras.size} cameras, ${new Set(rounds.map(r => r.cam)).size} used; volume ${(volume / 1e9).toFixed(2)} SOL; bets ${rounds.reduce((s, r) => s + r.bettors, 0)}`);
 console.log(`first ${new Date(finished[0].closedAt * 1000).toISOString()}, last ${new Date(finished.at(-1)!.closedAt * 1000).toISOString()}`);
-console.log('wrote app/public/data/dev3pack-rounds.json');
+console.log('wrote app/public/data/archive-rounds.json');

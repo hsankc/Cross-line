@@ -56,7 +56,7 @@ The program, the odds math, the Blink worker, the agent, the market history and 
 | Program source and tests | [`programs/crossline/src`](programs/crossline/src) · [`tests/flow.rs`](programs/crossline/tests/flow.rs) |
 | IDL | [`idl/crossline.json`](idl/crossline.json) |
 | Blink (Solana Action) | [hsankc.github.io/Cross-line/#/blink](https://hsankc.github.io/Cross-line/#/blink) renders the live round's Solana Action as a Blink card in the app (dial.to, the public Blink viewer, was offline on 8 Dec) · source [`blink/src/index.ts`](blink/src/index.ts) |
-| Market history (open data) | [`market/history.json` on the `evidence` branch](https://github.com/hsankc/Cross-line/blob/evidence/market/history.json) · Dev3pack archive [`dev3pack-rounds.json`](app/public/data/dev3pack-rounds.json) |
+| Market history (open data) | [`market/history.json` on the `evidence` branch](https://github.com/hsankc/Cross-line/blob/evidence/market/history.json) · Dev3pack archive [`archive-rounds.json`](app/public/data/archive-rounds.json) |
 | Agent | [`agent/`](agent) |
 | Previous version (Dev3pack) | [hsankc/traffic-bet](https://github.com/hsankc/traffic-bet) |
 | Team | Hasan Kaşıkcı (solo) |
@@ -148,7 +148,7 @@ The multi-class Brier score (lower is better) over the 803 settled rounds with s
 ```sh
 npx tsx agent/allowance.ts grant --agent <agent address> --cap 0.02 --budget 0.2 --days 1
 npx tsx agent/agent.ts --owner <owner address>
-npx tsx agent/backtest.ts                       # replay on app/public/data/dev3pack-rounds.json
+npx tsx agent/backtest.ts                       # replay on app/public/data/archive-rounds.json
 ```
 
 ## How a round works
