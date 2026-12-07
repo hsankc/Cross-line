@@ -79,14 +79,29 @@ async function currentMarket(env: Env): Promise<Market | undefined> {
   const round = await fetchMaybeRound(rpc, roundAddress, confirmed);
   if (!round.exists) return;
   const cameraAccount = await fetchMaybeCamera(rpc, round.data.camera, confirmed);
-  const stream = cameraAccount.exists ? trafficStreams.find(s => s.name === cameraAccount.data.name) : undefined;
+  const name = cameraAccount.exists ? cameraAccount.data.name : undefined;
+  const place: Place | undefined = trafficStreams.find(s => s.name === name)
+    ?? (name?.startsWith('world-') ? (await worldClips(env)).find(c => c.name === name) : undefined);
   return {
     address: roundAddress,
     round: round.data,
     feeBps: config.feeBps,
-    camera: stream ? { title: stream.title, city: stream.city, country: stream.country } : undefined,
+    camera: place ? { title: place.title, city: place.city, country: place.country } : undefined,
     open: round.data.status === RoundStatus.Open && nowSecs() < Number(round.data.betsCloseAt) - MARGIN,
   };
+}
+
+type Place = { title: string; city: string; country: string };
+let worldCache: { at: number; clips: (Place & { name: string })[] } | undefined;
+
+/** Recorded world clips of the replay show (the web app's clips/world.json), cached for an hour. */
+async function worldClips(env: Env) {
+  if (worldCache && Date.now() - worldCache.at < 3_600_000) return worldCache.clips;
+  try {
+    const response = await fetch(`${env.SITE_URL || 'https://hsankc.github.io/Cross-line/'}clips/world.json`);
+    if (response.ok) worldCache = { at: Date.now(), clips: await response.json() };
+  } catch { /* keep the old list, or none */ }
+  return worldCache?.clips ?? [];
 }
 
 const poolsOf = (round: Round): Pools => ({ under: round.poolUnder, range: round.poolRange, over: round.poolOver });
