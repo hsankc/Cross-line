@@ -126,6 +126,7 @@ export function Landing() {
   const cameras = trafficStreams.length || rows.length || catalog.data?.length || 0;
   const countries = new Set(trafficStreams.map((s) => s.country)).size || new Set((catalog.data ?? []).map((c) => c.country).filter((c) => c && c !== 'XX')).size;
   const steps = [1, 2, 3, 4] as const;
+  const ways = [[1, '/live'], [2, '/blink'], [3, '/stats'], [4, '/agents']] as const;
   const why = [1, 2, 3, 4] as const;
   return (
     <div className="landing" ref={revealRoot}>
@@ -161,6 +162,20 @@ export function Landing() {
             </li>
           ))}
         </ol>
+      </section>
+
+      <section className="band reveal">
+        <h2 className="section-title">{t('landing.ways.title')}</h2>
+        <p className="ways-lead">{t('landing.ways.lead')}</p>
+        <div className="why-grid">
+          {ways.map(([n, path]) => (
+            <div key={path} className="why-card ways-card">
+              <h3>{t(`landing.ways${n}.title`)}</h3>
+              <p>{t(`landing.ways${n}.text`)}</p>
+              <Link className="text-link" to={path}>{t(`landing.ways${n}.link`)}</Link>
+            </div>
+          ))}
+        </div>
       </section>
 
       <section className="band reveal">

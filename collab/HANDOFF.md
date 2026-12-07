@@ -24,3 +24,9 @@ Each task appends at most 15 lines: task id, files, how to run, open problems.
 - Run `npm -w app run dev`. Open `/Cross-line/#/agents` or use `/Cross-line/?mock=1#/agents` for the two read-only fixtures.
 - `npx.cmd tsc --noEmit -p app` and `npm.cmd -w app run build` passed offline. Vite reported chunks above 500 kB.
 - Browser layout, clipboard and X intent behavior, the Blink endpoint, and live devnet allowance reads and transactions were not exercised.
+
+## U3 — Landing: four ways in
+
+- `app/src/Landing.tsx`, `app/src/i18n.ts`, and `app/src/styles.css` add the English and Turkish feature cards and links.
+- `npx tsc --noEmit -p app` and `npm -w app run build` passed offline using the Windows `.cmd` launchers. Vite reported chunks above 500 kB.
+- Browser rendering and link navigation were not exercised.

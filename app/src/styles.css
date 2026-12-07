@@ -550,7 +550,8 @@ fieldset:disabled .side-toggle span, fieldset:disabled .amount { opacity: .65; c
 .hero h1 { background: linear-gradient(100deg, var(--ink) 0%, var(--ink) 40%, var(--accent-bright) 50%, var(--ink) 60%, var(--ink) 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: title-shine 7s ease-in-out infinite; }
 @keyframes title-shine { 0%, 60% { background-position: 100% 0; } 100% { background-position: 0 0; } }
 
-.biz-lead { max-width: 760px; margin-top: -8px; color: var(--ink-2); }
+.biz-lead, .ways-lead { max-width: 760px; margin-top: -8px; color: var(--ink-2); }
+.ways-card { grid-template-rows: auto 1fr auto; }
 .biz-card { position: relative; overflow: hidden; }
 .biz-card::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s ease;
   background: radial-gradient(400px circle at 0 0, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%); }
