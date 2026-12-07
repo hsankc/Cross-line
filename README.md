@@ -55,7 +55,7 @@ The program, the odds math, the Blink worker, the agent, the market history and 
 | Program `crossline` (devnet) | [`B6hniv7UgqUtVRVRqrm1dsp6ZRrohoVdGg1z9BUPDKo5`](https://explorer.solana.com/address/B6hniv7UgqUtVRVRqrm1dsp6ZRrohoVdGg1z9BUPDKo5?cluster=devnet) |
 | Program source and tests | [`programs/crossline/src`](programs/crossline/src) · [`tests/flow.rs`](programs/crossline/tests/flow.rs) |
 | IDL | [`idl/crossline.json`](idl/crossline.json) |
-| Blink (Solana Action) | [`blink/src/index.ts`](blink/src/index.ts) |
+| Blink (Solana Action) | [hsankc.github.io/Cross-line/#/blink](https://hsankc.github.io/Cross-line/#/blink) opens the live round in dial.to · source [`blink/src/index.ts`](blink/src/index.ts) |
 | Market history (open data) | [`market/history.json` on the `evidence` branch](https://github.com/hsankc/Cross-line/blob/evidence/market/history.json) · Dev3pack archive [`dev3pack-rounds.json`](app/public/data/dev3pack-rounds.json) |
 | Agent | [`agent/`](agent) |
 | Previous version (Dev3pack) | [hsankc/traffic-bet](https://github.com/hsankc/traffic-bet) |
@@ -95,6 +95,8 @@ The demo uses `fee_bps` 200 (2%). 20% of the fee goes to the camera's host and 8
 - `/actions.json` maps `/bet` to the Action, so a shared site link unfurls as a Blink.
 
 The Worker refuses to build a bet for the camera's host or for a side opposite to the wallet's existing position, because the program would reject both. The RPC key stays in a Worker secret. The live game has a **Share as Blink** button that posts the round to X or copies the link.
+
+**Hosting.** The worker is written for Cloudflare Workers (`npm -w blink run deploy`). For the demo it runs on the operator's machine instead, which needs no Cloudflare account: [`oracle/src/blink-host.ts`](oracle/src/blink-host.ts) starts `wrangler dev` and a Cloudflare quick tunnel to that one port. It checks that the public address answers and writes it to `live/blink.json` on the `evidence` branch. The app reads that file, so the share button and the stable link [`/#/blink`](https://hsankc.github.io/Cross-line/#/blink) follow the tunnel when its address changes.
 
 ### B. Live odds
 
@@ -280,6 +282,7 @@ npm run client:gen                             # Codama client from idl/crosslin
 npm test -w client                             # odds math tests
 npm run dev                                    # app at http://localhost:5173/Cross-line/  (add ?mock=1 for sample data)
 npm run blink:dev                              # Blink worker at http://localhost:8787
+npx tsx oracle/src/blink-host.ts               # Blink worker + public tunnel, address published for the app
 ```
 
 Operating on devnet (operator keypair from `KEYPAIR` or `~/.config/solana/id.json`, RPC from `RPC_URL` in the git-ignored `.env`):

@@ -3,6 +3,7 @@ import { HashRouter, Link, NavLink, Route, Routes } from 'react-router-dom';
 import { ClientProvider } from '@solana/react';
 import '@fontsource-variable/inter';
 import { Agents } from './Agents';
+import { BlinkLink } from './BlinkLink';
 import { Bets } from './Bets';
 import { Cameras } from './Cameras';
 import { Host } from './Host';
@@ -91,6 +92,7 @@ function Shell() {
           <Route path="/cameras" element={<Cameras />} />
           <Route path="/host" element={<Host />} />
           <Route path="/agents" element={<Agents />} />
+          <Route path="/blink" element={<BlinkLink />} />
           <Route path="/bets" element={<Bets />} />
           <Route path="/leaderboard" element={<Leaderboard />} />
           <Route path="/stats" element={<Stats />} />

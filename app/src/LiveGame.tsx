@@ -13,10 +13,10 @@ import { fill, gameText } from './gameText';
 import { expectedPayout, formatSol } from './round';
 import { trafficStreams, type TrafficStream } from '../../client/src/live-video';
 import { useCamera, useExistingBet, useMyBet, useRounds } from './chain';
-import { blinkUrl, preview, programAddress } from './config';
+import { blinkActionUrl, preview, programAddress } from './config';
 import { GameScreen, type GameBet, type GameRound, type Outcome } from './GameScreen';
 import { LivePlayer } from './LivePlayer';
-import { useEvidence, useWorldClips } from './media';
+import { useBlinkBase, useEvidence, useWorldClips } from './media';
 import { Replay } from './Replay';
 import { RoundBumper } from './RoundBumper';
 import { isNearby } from './geo';
@@ -152,6 +152,7 @@ function RoundToast({ round, mine }: { round: Round; mine?: Bet | null }) {
 
 export function LiveGame() {
   const t = useT();
+  const { base: blinkBase } = useBlinkBase();
   const g = gameText[usePrefs().lang];
   const [now, setNow] = useState(() => Date.now() / 1000);
   useEffect(() => {
@@ -273,7 +274,7 @@ export function LiveGame() {
       canBet={canBet}
       busy={tx.pending}
       betLabel={betLabel}
-      blinkUrl={blinkUrl}
+      blinkUrl={blinkBase ? blinkActionUrl(blinkBase) : undefined}
       onBet={(o, s) => void onBet(o, s)}
     >
       {clip && !hidden ? <Replay clip={clip} overlay={evidence.data} startsAt={Number(round.betsCloseAt)} endsAt={Number(round.windowEndAt)} preview />

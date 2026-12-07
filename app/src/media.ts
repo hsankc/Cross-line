@@ -55,6 +55,17 @@ export interface CameraStats {
 export const EVIDENCE_BASE = import.meta.env.VITE_EVIDENCE_BASE
   ?? 'https://raw.githubusercontent.com/hsankc/Cross-line/evidence/';
 const archivePath = (cam: LiveCamera, name: string) => `${EVIDENCE_BASE}live/${cam.id}/${name}`;
+
+/** Current public address of the Blink worker, from live/blink.json; undefined while unknown or offline. */
+export function useBlinkBase() {
+  const result = useSWR(preview ? null : `${EVIDENCE_BASE}live/blink.json`, async (url: string) => {
+    const response = await fetch(`${url}?t=${Math.floor(Date.now() / 60000)}`, { cache: 'no-store' });
+    if (!response.ok) return null;
+    const body = await response.json() as { url?: unknown };
+    return typeof body.url === 'string' && /^https:\/\/[a-z0-9.-]+$/i.test(body.url) ? body.url : null;
+  }, { refreshInterval: 120_000 });
+  return { base: result.data ?? undefined, isLoading: result.isLoading };
+}
 export const tflImageUrl = (cam: LiveCamera) => cam.videoUrl.replace(/.mp4$/, '.jpg');
 
 /** The clip the oracle counted for a settled live round. */
