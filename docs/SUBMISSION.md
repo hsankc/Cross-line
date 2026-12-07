@@ -21,8 +21,8 @@ For this hackathon the program was rewritten from scratch, and four pieces were 
 - **Market mechanics in the program.** `payout_batch` pays many bets in one atomic transaction. `close_round` splits the fee, sweeps the rounding dust and returns the rent. Every bet carries `min_payout`, so a quote you saw cannot silently get worse before your bet lands. Wallets can add to a position.
 - **Live odds.** Every side shows its implied probability and multiplier. The quote uses the same integer math as the program.
 - **Bet from a link.** A Cloudflare Worker serves the current round as a Solana Action, so a post on X or a Telegram message becomes a market card that a wallet can sign.
-- **Open data.** Every resolved market (range, count, winner, pools) is published as JSON. A stats page shows calibration, so the market's prices and the oracle's ranges can be checked against what happened.
-- **Agents with budgets.** An owner locks SOL in an `Allowance` with a per-bet cap and an expiry. An agent key bets from it, the position and the winnings stay with the owner, and the owner can revoke at any time. An example agent trades with a value model built on the open data.
+- **Open data.** Every resolved market (range, count, winner, pools) is published as JSON. The 1,087 rounds played at Dev3pack were read back from devnet into the same format. A stats page shows calibration and what the data taught us. Under won 45% of rounds, because 30-second counts are small, and the bot-driven crowd did not price that in.
+- **Agents with budgets.** An owner locks SOL in an `Allowance` with a per-bet cap and an expiry, from the web app or the CLI. An agent key bets from it, the position and the winnings stay with the owner, and the owner can revoke at any time. An example agent trades with a value model built on the open data. In a no-look-ahead replay on the archive it beat a flat one-third forecast (Brier 0.572 vs 0.667) and returned +77% of the amount staked over 447 bets. This is in-sample and the counterparties were random demo bots.
 
 ## What was built during this hackathon
 
@@ -32,7 +32,8 @@ Crossline was first built at Dev3pack (27–29 November 2026), in github.com/hsa
 - the odds module and price protection;
 - the Blink worker and the `/api/markets` endpoint;
 - market history publishing and the stats page;
-- allowances, the agent and its model;
+- allowances, the `/agents` page, the agent, its model and the backtest;
+- the Dev3pack archive import and the findings on `/stats`;
 - moving the oracle to batch payouts and round closing.
 
 The vision pipeline, the cameras and most of the web app come from Dev3pack.

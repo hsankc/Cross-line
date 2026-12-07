@@ -39,8 +39,8 @@ Crossline was first built at the **Dev3pack Solana hackathon (27–29 November 2
 | **A new program, `crossline`**, rewritten from scratch with a new program ID: batch payouts, round closing with rent refund, price protection (`min_payout`), adding to a position, agent allowances and richer events. 13 new LiteSVM tests. | The first program, `traffic_bet`: escrow, three-way rounds, settlement, voids, expiry, fee split, payouts one bet at a time. |
 | **A. Bet from a link (Solana Actions / Blinks).** A Cloudflare Worker serves the current round as an Action, so a post on X or a Telegram message can place a bet. | Web app with wallet bets. |
 | **B. Live odds and price protection.** Each side shows its implied probability and payout multiplier. Your quote uses the same integer math as the program, and the program rejects the bet if the pool moved against you. | Multiplier estimate in the UI, not enforced. |
-| **C. Open market data.** Every resolved market is published as `market/history.json`. A `/stats` page shows calibration (market probability vs. what happened), outcome mix and per-camera counts. A JSON API serves the live market. | Per-round evidence files and proof pages. |
-| **D. Agents with on-chain budgets.** An owner funds an `Allowance` for an agent key, with a per-bet cap and an expiry. The agent trades with a value model built on the open data. Winnings always go to the owner. | No agents. |
+| **C. Open market data.** Every resolved market is published as `market/history.json`. The 1,087 Dev3pack rounds were read back from devnet into the same format. A `/stats` page shows calibration (market probability vs. what happened), outcome mix, per-camera counts and what the data taught us. A JSON API serves the live market. | Per-round evidence files and proof pages. |
+| **D. Agents with on-chain budgets.** An owner funds an `Allowance` for an agent key, with a per-bet cap and an expiry, from the CLI or the `/agents` page. The agent trades with a value model built on the open data and backtested on the archive. Winnings always go to the owner. | No agents. |
 | Oracle moved to batch payouts and round closing; history publishing. | Oracle, YOLOX vehicle counting, live cameras, evidence archive, browser recount. |
 
 The program, the odds math, the Blink worker, the agent, the market history and the stats page are new code. The vision pipeline, the cameras and most of the web app come from Dev3pack and were adapted to the new program.
@@ -51,11 +51,12 @@ The program, the odds math, the Blink worker, the agent, the market history and 
 | --- | --- |
 | Live app | [hsankc.github.io/Cross-line](https://hsankc.github.io/Cross-line/) |
 | Open market stats | [hsankc.github.io/Cross-line/#/stats](https://hsankc.github.io/Cross-line/#/stats) |
+| Agents page | [hsankc.github.io/Cross-line/#/agents](https://hsankc.github.io/Cross-line/#/agents) |
 | Program `crossline` (devnet) | [`B6hniv7UgqUtVRVRqrm1dsp6ZRrohoVdGg1z9BUPDKo5`](https://explorer.solana.com/address/B6hniv7UgqUtVRVRqrm1dsp6ZRrohoVdGg1z9BUPDKo5?cluster=devnet) |
 | Program source and tests | [`programs/crossline/src`](programs/crossline/src) · [`tests/flow.rs`](programs/crossline/tests/flow.rs) |
 | IDL | [`idl/crossline.json`](idl/crossline.json) |
 | Blink (Solana Action) | [`blink/src/index.ts`](blink/src/index.ts) |
-| Market history (open data) | [`market/history.json` on the `evidence` branch](https://github.com/hsankc/Cross-line/blob/evidence/market/history.json) |
+| Market history (open data) | [`market/history.json` on the `evidence` branch](https://github.com/hsankc/Cross-line/blob/evidence/market/history.json) · Dev3pack archive [`dev3pack-rounds.json`](app/public/data/dev3pack-rounds.json) |
 | Agent | [`agent/`](agent) |
 | Previous version (Dev3pack) | [hsankc/traffic-bet](https://github.com/hsankc/traffic-bet) |
 | Team | Hasan Kaşıkcı (solo) |
@@ -93,7 +94,7 @@ The demo uses `fee_bps` 200 (2%). 20% of the fee goes to the camera's host and 8
 - `GET /api/markets` returns the live market as JSON: pools, implied probabilities and multipliers.
 - `/actions.json` maps `/bet` to the Action, so a shared site link unfurls as a Blink.
 
-The Worker refuses to build a bet for the camera's host or for a side opposite to the wallet's existing position, because the program would reject both. The RPC key stays in a Worker secret.
+The Worker refuses to build a bet for the camera's host or for a side opposite to the wallet's existing position, because the program would reject both. The RPC key stays in a Worker secret. The live game has a **Share as Blink** button that posts the round to X or copies the link.
 
 ### B. Live odds
 
@@ -110,6 +111,11 @@ When a round resolves or is voided, the oracle appends a record to [`market/hist
 
 All of it can be downloaded. The live market is also served as JSON at `/api/markets`.
 
+**The Dev3pack archive.** The previous program never closed its round accounts, so every round played at Dev3pack is still on devnet. [`oracle/src/import-dev3pack.ts`](oracle/src/import-dev3pack.ts) reads them back into the same format: 1,087 finished three-way rounds (923 settled, 164 voided), 25 cameras, 40.6 test SOL in 1,580 bets. The first night's 385 two-way rounds used an older layout and are left out. `/stats` opens on this archive until the new program has played enough rounds. What it showed:
+
+- **Under won 45.1% of the time, Range 28.3%, Over 26.7%.** Counts are small: the median is 3 vehicles in 30 seconds, and 29% of windows counted none. A range of median ± 1 cannot split such counts evenly. We replayed other range rules on the archive (terciles, shorter windows, a drift correction) and none balanced the sides much better. The fix is a longer counting window, which is on the roadmap. A parimutuel market does not need even sides, but its prices should reflect them.
+- **The crowd's prices did not.** Most stakes came from demo bots betting at random, and on the calibration chart the pool's implied probability barely predicts the winner.
+
 ### D. Agents with on-chain budgets
 
 An **allowance** lets a wallet hand an agent a budget without handing over its keys:
@@ -122,11 +128,25 @@ revoke_allowance()                                       owner takes back what i
 
 The program checks that each bet is at most `per_bet_cap`, that the allowance has not expired and that the budget covers the stake. The position belongs to the **owner**, so winnings and refunds go to the owner's wallet. The agent's key pays transaction fees. The rent of a new bet account comes out of the budget and returns to the owner when the bet closes. The agent cannot send the budget anywhere else.
 
-[`agent/agent.ts`](agent/agent.ts) is an example agent. For the open round it estimates P(Under / Range / Over) from the camera's past counts in the open market history (add-one smoothing, falling back to all cameras when one has too little history). It compares that with the pool's price and, if one side's expected value clears a threshold, bets a quarter-Kelly stake with price protection. Every decision is logged with the model's numbers. The model is in [`agent/model.ts`](agent/model.ts) and has tests.
+Owners can grant, top up and revoke budgets from the **`/agents` page** with their wallet, or from the CLI below.
+
+[`agent/agent.ts`](agent/agent.ts) is an example agent. For the open round it estimates P(Under / Range / Over) from the open market history. It takes the camera's last 6 counts against this round's range and blends them with the win rates of past markets, which corrects for the Under bias above. It compares that with the pool's price and, if one side's expected value clears 10%, bets a quarter-Kelly stake with price protection. Every decision is logged with the model's numbers. The model is in [`agent/model.ts`](agent/model.ts) and has tests.
+
+**Backtest on the Dev3pack archive** ([`agent/backtest.ts`](agent/backtest.ts)). Rounds are replayed in the order they closed. At each round the model sees only earlier rounds and decides on the pools at close, and its stake joins the pool before the program's payout math is applied:
+
+| Strategy | Bets | Hit rate | Staked | Net | Return on stake |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Agent (edge ≥ 10%, ¼ Kelly, cap 0.02 SOL) | 447 | 54.6% | 8.94 SOL | +6.91 SOL | +77% |
+| Always the favourite, 0.01 SOL | 803 | 31.6% | 8.03 SOL | −5.05 SOL | −63% |
+| Always Range, 0.01 SOL | 923 | 28.3% | 9.23 SOL | +0.16 SOL | +2% |
+| Always the longest shot, 0.01 SOL | 803 | 30.6% | 8.03 SOL | −4.14 SOL | −52% |
+
+The multi-class Brier score (lower is better) over the 803 settled rounds with stakes is 0.572 for the model, 0.667 for a flat one-third guess and 1.178 for the pool's implied probabilities. The first version of the model, which used each camera's whole history, scored 0.708. We chose "last 6 counts, weight 3" on this same archive, so the figures are in-sample. Most of the counterparties were random demo bots, so this shows that the model reads the data correctly. It does not show that it would beat real traders.
 
 ```sh
 npx tsx agent/allowance.ts grant --agent <agent address> --cap 0.02 --budget 0.2 --days 1
 npx tsx agent/agent.ts --owner <owner address>
+npx tsx agent/backtest.ts                       # replay on app/public/data/dev3pack-rounds.json
 ```
 
 ## How a round works
@@ -240,7 +260,7 @@ Checked by the script afterwards: the round account and all three bet accounts a
 ## Trust model
 
 - **One oracle.** The oracle chooses the camera and schedule and supplies the count. It cannot withdraw stakes or redirect payouts. Its source commitment is on-chain before the first bet. The SHA-256 of the full evidence (every detection box and crossing) is written at settlement and archived publicly. The proof page recomputes the hash and recounts the published boxes in the browser.
-- **Measured, not assumed.** The calibration chart on `/stats` shows whether the market and the oracle's ranges behave as they should.
+- **Measured, not assumed.** The calibration chart and the findings on `/stats` show whether the market and the oracle's ranges behave as they should. The archive is how we found the Under bias.
 - **Safety nets.** A 30-second challenge window with admin void, and expiry into full refunds if the oracle goes quiet.
 - **Hosts cannot bet** on their own camera.
 - **Known limits.** Multiple independent oracles, staked challenges and attested counting are future work.
@@ -280,8 +300,8 @@ programs/crossline/   Anchor program and LiteSVM tests
 client/               Codama client on @solana/kit, odds math, shared vehicle counter
 oracle/               Round loop, counting, settlement, batch payouts, market history, devnet scripts
 blink/                Cloudflare Worker: Solana Action and /api/markets
-agent/                Allowance CLI and the example value agent
-app/                  React + Vite web app: live game, odds, stats, proofs
+agent/                Allowance CLI, the example value agent, its model and the backtest
+app/                  React + Vite web app: live game, odds, stats, agents, proofs
 ```
 
 ## Credits and disclaimer
