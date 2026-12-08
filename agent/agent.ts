@@ -33,6 +33,7 @@ const ONCE = process.argv.includes('--once');
 /** Seconds before betting closes when the agent may bet: late enough that the pool says something, early enough for a slow link. */
 const BET_FROM = BigInt(arg('bet-from', '28')!);
 const BET_UNTIL = BigInt(arg('bet-until', '8')!);
+const TICK_SECS = 3n;
 
 /** The program's error name from a failed send (Anchor logs "Error Code: X"), else the start of the message. */
 function reason(error: unknown) {
@@ -117,10 +118,15 @@ async function tick() {
   if (done.has(r.id) || r.status !== RoundStatus.Open || now >= r.betsCloseAt - BET_UNTIL) return;
   // Bet late in the window: the pool says more, and fewer bets can move the price after us.
   if (r.betsCloseAt - now > BET_FROM) return;
-  done.add(r.id);
+  // Without an edge, look again on the next tick until the window ends: bets keep moving the price.
+  const lastLook = now + TICK_SECS >= r.betsCloseAt - BET_UNTIL;
 
   const [betPda] = await findBetPda({ round: roundAddress, owner });
-  if ((await fetchMaybeBet(agent.rpc, betPda, confirmed)).exists) { log(`round ${r.id}: owner already has a position`); return; }
+  if ((await fetchMaybeBet(agent.rpc, betPda, confirmed)).exists) {
+    done.add(r.id);
+    log(`round ${r.id}: owner already has a position`);
+    return;
+  }
   const camera = await fetchMaybeCamera(agent.rpc, r.camera, confirmed);
   const stream = camera.exists ? trafficStreams.find(s => s.name === camera.data.name) : undefined;
   const cam = stream?.id ?? (camera.exists ? camera.data.name : 'unknown');
@@ -133,9 +139,12 @@ async function tick() {
   }) : undefined;
   const view = (['under', 'range', 'over'] as const).map(s => `${s} ${pct(model.probs[s])}`).join(' / ');
   if (!decision) {
-    log(`round ${r.id} ${cam} ${r.rangeLo}-${r.rangeHi}: model ${view} (${model.samples} past rounds, ${model.source}); no edge above ${pct(MIN_EDGE)}, skip`);
+    if (!lastLook) return;
+    done.add(r.id);
+    log(`round ${r.id} ${cam} ${r.rangeLo}-${r.rangeHi}: model ${view} (${model.samples} past rounds, ${model.source}); no edge above ${pct(MIN_EDGE)} by the end of the window, skip`);
     return;
   }
+  done.add(r.id);
   log(`round ${r.id} ${cam} ${r.rangeLo}-${r.rangeHi}: model ${view}; ${decision.side} model ${pct(decision.p)} vs market ${pct(decision.market)} at ${decision.multiplier.toFixed(2)}x, edge ${pct(decision.edge)} -> bet ${sol(decision.stake)} SOL`);
   try {
     const ix = await getPlaceBetForInstructionAsync({
@@ -152,5 +161,5 @@ async function tick() {
 for (;;) {
   try { await tick(); } catch (error) { log(`tick failed: ${(error as Error).message.slice(0, 120)}`); }
   if (ONCE && done.size) break;
-  await sleep(3000);
+  await sleep(Number(TICK_SECS) * 1000);
 }

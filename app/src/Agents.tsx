@@ -16,6 +16,39 @@ import './pages.css';
 const SECONDS_PER_DAY = 86_400;
 const example = 'npx tsx agent/agent.ts --owner <your address>';
 const exampleUrl = 'https://github.com/hsankc/Cross-line/tree/main/agent';
+/** The example agent we run on devnet, and the wallet that gave it its budget. */
+const EXAMPLE_OWNER = '8NUSHqAzgzxDY7gJf6N6pxtdvxLAZn7BE3HLGwTJ16qy' as Address;
+const EXAMPLE_AGENT = '2Y8oVcoB5Bonkh1XMr8e8KSZkEAgqxhCJgV9k5jwfuLC' as Address;
+
+/** The running example agent, read from its on-chain allowance, so the page shows an agent at work without a wallet. */
+function ExampleAgent() {
+  const t = useT();
+  const { lang } = usePrefs();
+  const { data, error } = useAllowances(EXAMPLE_OWNER);
+  const example = data?.find(({ allowance }) => allowance.agent === EXAMPLE_AGENT);
+  const betsFormat = new Intl.NumberFormat(lang);
+  return (
+    <section className="panel agents-card agents-live" aria-labelledby="agents-live">
+      <div className="agents-card-heading">
+        <h2 id="agents-live"><span className="agents-live-dot" aria-hidden="true" />{t('agents.liveTitle')}</h2>
+        <a className="text-link" href={explorerLink('address', EXAMPLE_AGENT)} title={EXAMPLE_AGENT}
+          aria-label={t('agents.explorer', { agent: EXAMPLE_AGENT })} target="_blank" rel="noreferrer">
+          {EXAMPLE_AGENT.slice(0, 4)}…{EXAMPLE_AGENT.slice(-4)}
+        </a>
+      </div>
+      <p className="agents-live-text">{t('agents.liveText')}</p>
+      {example ? (
+        <dl className="agents-facts">
+          <div className="agents-budget"><dt>{t('agents.budgetLeft')}</dt><dd>{formatSol(example.budgetLeft, 4)} SOL</dd></div>
+          <div><dt>{t('agents.cap')}</dt><dd>{formatSol(example.allowance.perBetCap, 4)} SOL</dd></div>
+          <div><dt>{t('agents.spent')}</dt><dd>{formatSol(example.allowance.spent, 4)} SOL</dd></div>
+          <div><dt>{t('agents.bets')}</dt><dd>{betsFormat.format(example.allowance.bets)}</dd></div>
+        </dl>
+      ) : <p className="muted small" role="status">{error || data ? t('agents.liveMissing') : t('agents.loading')}</p>}
+      <a className="text-link" href={exampleUrl} target="_blank" rel="noreferrer">{t('agents.liveCode')}</a>
+    </section>
+  );
+}
 
 function AgentBudgets({ owner, canSign }: { owner?: Address; canSign: boolean }) {
   const t = useT();
@@ -112,6 +145,7 @@ function AgentBudgets({ owner, canSign }: { owner?: Address; canSign: boolean })
         {owner && !preview && !canSign && <p className="notice">{t('wallet.version')}</p>}
       </section>
 
+      {!owner && !preview && <ExampleAgent />}
       {(owner || preview) && (
         <section className="agents-list" aria-labelledby="agents-list">
           <h2 id="agents-list">{t('agents.yours')}</h2>
@@ -181,6 +215,7 @@ export function Agents() {
         </a>
       </header>
       <AgentBudgets key={owner ?? 'disconnected'} owner={owner} canSign={canSign} />
+      {owner && <div className="agents-below"><ExampleAgent /></div>}
     </>
   );
 }
