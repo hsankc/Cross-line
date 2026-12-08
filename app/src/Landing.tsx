@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { bytesToHex } from '../../client/src/index';
 import { clipTitle } from './Cameras';
@@ -59,7 +59,10 @@ export function Intro() {
   );
 }
 
-function LiveCard() {
+const SIDES = [['under', 'side.Under'], ['range', 'side.Range'], ['over', 'side.Over']] as const;
+
+/** The live round, wide: the camera with its gold line, the phase and clock, and the three pools. */
+function LiveStage() {
   const t = useT();
   const now = useClock(500);
   const { data } = useRounds();
@@ -73,30 +76,36 @@ function LiveCard() {
   const fallback = catalog.data?.find((c) => !isNearby(c.country));
   const shown = clip && !isNearby(clip.country) ? clip : fallback;
   const phase = current && data?.config ? phaseOf(current, now, data.config.challengeSecs) : undefined;
+  const place = live ? locationLabel(live.city, live.country)
+    : shown ? (shown.city === 'Undisclosed' ? clipTitle(shown, t) : locationLabel(shown.city, shown.country)) : t('landing.noRound');
+  const pools = current ? { under: current.poolUnder, range: current.poolRange, over: current.poolOver } : undefined;
+  const total = pools ? pools.under + pools.range + pools.over : 0n;
   return (
-    <Link to="/live" className="live-card" aria-label={t('landing.ctaLive')}>
-      <div className="live-card-media">
+    <Link to="/live" className="stage" aria-label={`${t('landing.ctaLive')}: ${place}`}>
+      <div className="stage-media">
         {live ? <LivePlayer camera={live} bare /> : <>
           {shown && <video src={`${clipUrl(shown)}#t=0.1`} preload="metadata" muted playsInline aria-hidden="true" tabIndex={-1} />}
-          <svg className="live-card-line" viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true">
+          <svg className="stage-line" viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true">
             <line x1="0" y1="34" x2="100" y2="34" />
           </svg>
         </>}
-        <span className="chip live live-card-chip"><i />{phase ? t(`phase.${phase.label}` as MessageKey) : t('live.live')}</span>
-        {current && <span className="chip line-chip">{current.rangeLo}–{current.rangeHi}</span>}
-      </div>
-      <div className="live-card-body">
-        <div>
-          <span className="muted small">{t('landing.now')}</span>
-          <strong>{live ? locationLabel(live.city, live.country) : shown ? (shown.city === 'Undisclosed' ? clipTitle(shown, t) : locationLabel(shown.city, shown.country)) : t('landing.noRound')}</strong>
+        <div className="stage-top">
+          <span className="chip live"><i />{phase ? t(`phase.${phase.label}` as MessageKey) : t('live.live')}
+            {current && phase?.endsAt !== undefined && <b className="stage-clock">{clock(phase.endsAt - now)}</b>}
+          </span>
+          {current && <span className="chip stage-range">{current.rangeLo}–{current.rangeHi}</span>}
         </div>
-        {current && phase?.endsAt !== undefined && <span className="live-card-clock">{clock(phase.endsAt - now)}</span>}
+        <div className="stage-place"><span>{t('landing.now')}</span><strong>{place}</strong></div>
       </div>
-      {current && (
-        <div className="live-card-pools">
-          <span className="under">{t('side.Under')} {formatSol(current.poolUnder)} SOL</span>
-          <span className="range">{t('side.Range')} {formatSol(current.poolRange)} SOL</span>
-          <span className="over">{t('side.Over')} {formatSol(current.poolOver)} SOL</span>
+      {pools && (
+        <div className="stage-pools">
+          {SIDES.map(([side, label]) => (
+            // Each side's width follows its share of the pool, with a floor so the label always fits.
+            <div key={side} className={`stage-pool ${side}`}
+              style={{ flexGrow: total > 0n ? Math.max(0.22, Number(pools[side] * 1000n / total) / 1000) : 1 }}>
+              <span>{t(label)}</span><strong>{formatSol(pools[side])} SOL</strong>
+            </div>
+          ))}
         </div>
       )}
     </Link>
@@ -128,42 +137,37 @@ export function Landing() {
   const countries = new Set(trafficStreams.map((s) => s.country)).size || new Set((catalog.data ?? []).map((c) => c.country).filter((c) => c && c !== 'XX')).size;
   const steps = [1, 2, 3, 4] as const;
   const ways = [[1, '/live'], [2, '/blink'], [3, '/stats'], [4, '/agents']] as const;
-  const why = [1, 2, 3, 4] as const;
   const players = usePlayers();
   return (
     <div className="landing" ref={revealRoot}>
       <section className="hero">
-        <div className="hero-copy">
-          <span className="pill"><i />{t('landing.eyebrow')}</span>
+        <div className="hero-head">
           <h1>{t('landing.title')}</h1>
-          <p className="lead">{t('landing.lead')}</p>
-          <div className="hero-cta">
-            <Link className="btn primary-btn" to="/live">{t('landing.ctaLive')}</Link>
-            <Link className="btn ghost-btn" to="/how">{t('landing.ctaHow')}</Link>
+          <div className="hero-side">
+            <p className="lead">{t('landing.lead')}</p>
+            <div className="hero-cta">
+              <Link className="btn primary-btn" to="/live">{t('landing.ctaLive')}</Link>
+              <Link className="btn ghost-btn" to="/how">{t('landing.ctaHow')}</Link>
+            </div>
           </div>
-          <dl className="hero-stats">
-            <div><dt>{t('landing.stat.cameras')}</dt><dd>{cameras}</dd></div>
-            <div><dt>{t('landing.stat.countries')}</dt><dd>{countries}</dd></div>
-            <div><dt>{t('landing.stat.round')}</dt><dd>{t('landing.stat.roundValue')}</dd></div>
-            <div><dt>{t('landing.stat.fee')}</dt><dd>2%</dd></div>
-          </dl>
+        </div>
+        <LiveStage />
+        <dl className="hero-facts">
+          <div><dt>{t('landing.stat.cameras')}</dt><dd>{cameras}</dd></div>
+          <div><dt>{t('landing.stat.countries')}</dt><dd>{countries}</dd></div>
+          <div><dt>{t('landing.stat.round')}</dt><dd>{t('landing.stat.roundValue')}</dd></div>
+          <div><dt>{t('landing.stat.fee')}</dt><dd>2%</dd></div>
           {players?.wallets ? (
-            <Link className="hero-players" to="/stats">
-              <i aria-hidden="true" />{t('players.count', { wallets: players.wallets, bets: players.bets })}
-            </Link>
+            <div><dt>{t('landing.stat.players')}</dt><dd><Link to="/stats">{players.wallets}</Link></dd></div>
           ) : null}
-        </div>
-        <div className="hero-visual">
-          <LiveCard />
-        </div>
+        </dl>
       </section>
 
       <section className="band reveal">
         <h2 className="section-title">{t('landing.steps.title')}</h2>
-        <ol className="step-grid">
+        <ol className="track">
           {steps.map((n) => (
-            <li key={n} className="step-card">
-              <span className="step-no">{String(n).padStart(2, '0')}</span>
+            <li key={n}>
               <h3>{t(`landing.step${n}.title`)}</h3>
               <p>{t(`landing.step${n}.text`)}</p>
             </li>
@@ -172,59 +176,71 @@ export function Landing() {
       </section>
 
       <section className="band reveal">
-        <h2 className="section-title">{t('landing.ways.title')}</h2>
-        <p className="ways-lead">{t('landing.ways.lead')}</p>
-        <div className="why-grid">
+        <div className="band-head">
+          <h2 className="section-title">{t('landing.ways.title')}</h2>
+          <p>{t('landing.ways.lead')}</p>
+        </div>
+        <ul className="ways">
           {ways.map(([n, path]) => (
-            <div key={path} className="why-card ways-card">
-              <h3>{t(`landing.ways${n}.title`)}</h3>
-              <p>{t(`landing.ways${n}.text`)}</p>
-              <Link className="text-link" to={path}>{t(`landing.ways${n}.link`)}</Link>
-            </div>
+            <li key={path}>
+              <Link to={path}>
+                <h3>{t(`landing.ways${n}.title`)}</h3>
+                <p>{t(`landing.ways${n}.text`)}</p>
+                <span className="text-link">{t(`landing.ways${n}.link`)}</span>
+              </Link>
+            </li>
           ))}
+        </ul>
+      </section>
+
+      <section className="band money reveal">
+        <div className="money-split">
+          <h2 className="section-title">{t('landing.biz.title')}</h2>
+          <p>{t('landing.biz.lead')}</p>
+          <FeeSplit />
+        </div>
+        <div className="money-notes">
+          <h2 className="section-title">{t('landing.why.title')}</h2>
+          <dl>
+            {([1, 2, 3, 4] as const).map((n) => (
+              <div key={n}><dt>{t(`landing.why${n}.title`)}</dt><dd>{t(`landing.why${n}.text`)}</dd></div>
+            ))}
+          </dl>
         </div>
       </section>
 
-      <section className="band reveal">
-        <h2 className="section-title">{t('landing.why.title')}</h2>
-        <div className="why-grid">
-          {why.map((n) => (
-            <div key={n} className="why-card">
-              <h3>{t(`landing.why${n}.title`)}</h3>
-              <p>{t(`landing.why${n}.text`)}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="band reveal">
-        <h2 className="section-title">{t('landing.biz.title')}</h2>
-        <p className="biz-lead">{t('landing.biz.lead')}</p>
-        <div className="why-grid biz-grid">
-          {([1, 2, 3, 4] as const).map((n) => (
-            <div key={n} className="why-card biz-card" style={{ '--i': n } as CSSProperties}>
-              <span className="biz-icon" aria-hidden="true">{['%', '◎', '⚖', '◆'][n - 1]}</span>
-              <h3>{t(`landing.biz${n}.title`)}</h3>
-              <p>{t(`landing.biz${n}.text`)}</p>
-            </div>
-          ))}
-        </div>
-        <p className="biz-example">{t('landing.biz.example')}</p>
-      </section>
-
-      <section className="band split reveal">
-        <div className="cta-card">
-          <LogoMark size={40} />
+      <section className="host-cta reveal">
+        <LogoMark size={40} />
+        <div>
           <h2>{t('landing.host.title')}</h2>
           <p>{t('landing.host.text')}</p>
-          <Link className="btn primary-btn" to="/host">{t('landing.host.cta')}</Link>
         </div>
-        <div className="cta-card quiet">
-          <h2>{t('landing.fair.title')}</h2>
-          <p>{t('landing.fair.text')}</p>
-          <Link className="btn ghost-btn" to="/how">{t('landing.fair.cta')}</Link>
-        </div>
+        <Link className="btn primary-btn" to="/host">{t('landing.host.cta')}</Link>
       </section>
     </div>
+  );
+}
+
+/** A 10 SOL pool, drawn to scale: what goes to the winners and where the 2% fee goes. */
+function FeeSplit() {
+  const t = useT();
+  return (
+    <figure className="fee">
+      <svg className="fee-chart" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">
+        <rect className="fee-winners" x="0" y="0" width="97.7" height="7" />
+        <rect className="fee-cut" x="98" y="0" width="2" height="7" />
+        <polygon className="fee-link" points="98,7 100,7 100,20 50,20" />
+        <rect className="fee-treasury" x="50" y="20" width="39.7" height="7" />
+        <rect className="fee-host" x="90" y="20" width="10" height="7" />
+      </svg>
+      <figcaption>
+        <ul className="fee-legend">
+          <li><i className="fee-winners" /><b>9.8 SOL</b> {t('landing.fee.winners')}</li>
+          <li><i className="fee-treasury" /><b>0.16 SOL</b> {t('landing.fee.treasury')}</li>
+          <li><i className="fee-host" /><b>0.04 SOL</b> {t('landing.fee.host')}</li>
+        </ul>
+        <p className="muted small">{t('landing.fee.note')}</p>
+      </figcaption>
+    </figure>
   );
 }

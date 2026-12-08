@@ -1,5 +1,6 @@
+import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { HashRouter, Link, NavLink, Route, Routes } from 'react-router-dom';
+import { HashRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { ClientProvider } from '@solana/react';
 import '@fontsource-variable/inter';
 import { Agents } from './Agents';
@@ -47,16 +48,61 @@ function How() {
   );
 }
 
-const nav: [string, MessageKey, MessageKey, string][] = [
+type NavItem = [string, MessageKey, MessageKey, string];
+/** The four pages most visitors want; the rest sit under More. */
+const nav: NavItem[] = [
   ['/live', 'nav.live', 'nav.short.live', 'M3 12h4l3-8 4 16 3-8h4'],
-  ['/cameras', 'nav.cameras', 'nav.short.cameras', 'M3 7h13v10H3zM16 10l5-3v10l-5-3'],
-  ['/bets', 'nav.bets', 'nav.short.bets', 'M4 5h16v14H4zM4 10h16M9 15h6'],
-  ['/leaderboard', 'nav.leaderboard', 'nav.short.leaderboard', 'M7 21h10M12 17v4M6 4h12v5a6 6 0 0 1-12 0zM6 6H3a3 3 0 0 0 3 4M18 6h3a3 3 0 0 1-3 4'],
-  ['/host', 'nav.host', 'nav.short.host', 'M12 3v18M3 12h18'],
-  ['/agents', 'nav.agents', 'nav.agents', 'M5 8h14v11H5zM12 5v3M2 12v3M22 12v3M9 12v1M15 12v1M10 16h4'],
   ['/stats', 'nav.data', 'nav.data', 'M4 4v16h16M8 15l4-4 3 2 5-6'],
+  ['/agents', 'nav.agents', 'nav.agents', 'M5 8h14v11H5zM12 5v3M2 12v3M22 12v3M9 12v1M15 12v1M10 16h4'],
   ['/how', 'nav.how', 'nav.short.how', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5v.5'],
 ];
+const more: NavItem[] = [
+  ['/bets', 'nav.bets', 'nav.short.bets', 'M4 5h16v14H4zM4 10h16M9 15h6'],
+  ['/cameras', 'nav.cameras', 'nav.short.cameras', 'M3 7h13v10H3zM16 10l5-3v10l-5-3'],
+  ['/leaderboard', 'nav.leaderboard', 'nav.short.leaderboard', 'M7 21h10M12 17v4M6 4h12v5a6 6 0 0 1-12 0zM6 6H3a3 3 0 0 0 3 4M18 6h3a3 3 0 0 1-3 4'],
+  ['/blink', 'nav.blink', 'nav.blink', 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'],
+  ['/host', 'nav.host', 'nav.short.host', 'M12 3v18M3 12h18'],
+];
+
+const NavIcon = ({ d }: { d: string }) => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d={d} /></svg>
+);
+
+function NavMore() {
+  const t = useT();
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
+  const here = more.some(([to]) => pathname.startsWith(to));
+  return (
+    <div className="nav-more" ref={root}>
+      <button type="button" className={here ? 'active' : undefined} aria-expanded={open} aria-controls="nav-more-menu"
+        onClick={() => setOpen((value) => !value)}>
+        <NavIcon d="M5 12h.01M12 12h.01M19 12h.01" />
+        <span>{t('nav.more')}</span>
+      </button>
+      {open && (
+        <div className="nav-more-menu" id="nav-more-menu">
+          {more.map(([to, long, , icon]) => (
+            <NavLink key={to} to={to}><NavIcon d={icon} />{t(long)}</NavLink>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function Shell() {
   const t = useT();
@@ -71,10 +117,11 @@ function Shell() {
           <nav className="site-nav" aria-label={t('nav.label')}>
             {nav.map(([to, long, short, icon]) => (
               <NavLink key={to} to={to}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d={icon} /></svg>
+                <NavIcon d={icon} />
                 <span className="nav-long">{t(long)}</span><span className="nav-short">{t(short)}</span>
               </NavLink>
             ))}
+            <NavMore />
           </nav>
           <div className="header-tools">
             <span className="demo">{t('demo.badge')}</span>
