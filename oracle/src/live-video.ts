@@ -70,7 +70,19 @@ export function suggestRange(counts: number[], width: number): [number, number] 
 
 // ---- read-only live feed (SSE) ---------------------------------------------------------------------
 
-const { emit, startFeed } = createShowFeed(PORT);
+// --blink-proxy: the feed also passes every other request to the local Blink worker (run blink-host with
+// --tunnel none), and this tunnel's address is published for both. For networks that allow one tunnel only.
+const BLINK_PORT = process.argv.includes('--blink-proxy') ? 8788 : undefined;
+const { emit, startFeed } = createShowFeed(PORT, { blinkPort: BLINK_PORT });
+
+function publishEndpoint(url: string) {
+  log(`tunnel up: ${url} (${BLINK_PORT ? '/events and /state read-only, the rest to the Blink worker' : 'only /events and /state, read-only'})`);
+  void publishFiles([
+    { path: 'live/endpoint.json', data: JSON.stringify({ sse: `${url}/events`, updatedAt: nowSecs() }) },
+    ...(BLINK_PORT ? [{ path: 'live/blink.json', data: JSON.stringify({ url, updatedAt: nowSecs() }) }] : []),
+  ], { message: BLINK_PORT ? 'Update live count and Blink endpoint' : 'Update live count endpoint' })
+    .catch(error => log(`endpoint publish failed: ${(error as Error).message.slice(0, 80)}`));
+}
 
 /**
  * Optional SSH reverse tunnel through localhost.run (outbound port 22 only) to the local SSE port ONLY.
@@ -91,9 +103,7 @@ function startSshTunnel() {
       if (process.env.TUNNEL_DEBUG) log(`tunnel output: ${JSON.stringify(chunk.slice(0, 300))}`);
       if (!url || url === current) return;
       current = url;
-      log(`tunnel up: ${url} (only /events and /state, read-only)`);
-      void publishFiles([{ path: 'live/endpoint.json', data: JSON.stringify({ sse: `${url}/events`, updatedAt: nowSecs() }) }],
-        { message: 'Update live count endpoint' }).catch(error => log(`endpoint publish failed: ${(error as Error).message.slice(0, 80)}`));
+      publishEndpoint(url);
     };
     child.stdout.setEncoding('utf8').on('data', onData);
     child.stderr.setEncoding('utf8').on('data', onData);
@@ -138,9 +148,7 @@ function startTunnel() {
       // The URL is printed before the connection exists: publish it only once cloudflared is registered at the edge.
       if (!url || announced || !buffer.includes('Registered tunnel connection')) return;
       announced = true;
-      log(`tunnel up: ${url} (only /events and /state, read-only)`);
-      void publishFiles([{ path: 'live/endpoint.json', data: JSON.stringify({ sse: `${url}/events`, updatedAt: nowSecs() }) }],
-        { message: 'Update live count endpoint' }).catch(error => log(`endpoint publish failed: ${(error as Error).message.slice(0, 80)}`));
+      publishEndpoint(url);
     });
     child.on('error', error => log(`tunnel: ${error.message}`));
     child.on('close', code => {

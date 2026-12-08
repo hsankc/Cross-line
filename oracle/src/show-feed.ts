@@ -1,4 +1,4 @@
-import { createServer, type ServerResponse } from 'node:http';
+import { createServer, request as forward, type ServerResponse } from 'node:http';
 
 export type ShowEvent =
   | { type: 'round'; id: string; camera: string; lo: number; hi: number; createdAt: number; betsCloseAt: number; windowEndAt: number }
@@ -13,7 +13,12 @@ function frame(event: ShowEvent) {
   return `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
 }
 
-export function createShowFeed(port: number) {
+/**
+ * The live count feed on 127.0.0.1:port: GET /events (SSE) and GET /state, read-only.
+ * With blinkPort set, every other request is passed to the local Blink worker on that port, so one public
+ * tunnel serves both (for networks where only one tunnel per address is possible, e.g. localhost.run).
+ */
+export function createShowFeed(port: number, { blinkPort }: { blinkPort?: number } = {}) {
   const clients = new Set<ServerResponse>();
   const lastEvent: Partial<Record<ShowEvent['type'], ShowEvent>> = {};
 
@@ -27,7 +32,20 @@ export function createShowFeed(port: number) {
       const headers = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
       const path = request.url?.split('?')[0] ?? '';
       if (request.method !== 'GET' || !['/events', '/state'].includes(path)) {
-        response.writeHead(404, headers).end();
+        if (!blinkPort) {
+          response.writeHead(404, headers).end();
+          return;
+        }
+        // Host and X-Forwarded-* pass through unchanged: the worker builds its public links from them.
+        const upstream = forward({ host: '127.0.0.1', port: blinkPort, method: request.method, path: request.url, headers: request.headers }, (reply) => {
+          response.writeHead(reply.statusCode ?? 502, reply.headers);
+          reply.pipe(response);
+        });
+        upstream.on('error', () => {
+          if (!response.headersSent) response.writeHead(502, headers);
+          response.end();
+        });
+        request.pipe(upstream);
         return;
       }
       if (path === '/state') {
