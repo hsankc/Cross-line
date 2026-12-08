@@ -200,7 +200,12 @@ body { overflow-x: clip; }
 .hero { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); align-items: center; gap: 30px 56px; padding-top: 8px; }
 .hero-copy { display: grid; gap: 22px; align-content: center; }
 .hero-status { display: inline-flex; align-items: center; gap: 10px; width: fit-content; padding: 6px 14px 6px 12px; border: 1px solid var(--border); border-radius: 999px; background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--ink-2); font-size: .8125rem; font-weight: 650; }
-.hero h1 { max-width: 10.5ch; font-size: clamp(2.6rem, 5vw, 4.6rem); font-weight: 790; letter-spacing: -.055em; line-height: .96; }
+.hero h1 { max-width: 14ch; font-size: clamp(2.6rem, 5vw, 4.6rem); font-weight: 790; letter-spacing: -.055em; line-height: 1;
+  /* As on the first site: a gold shine sweeps across the title every few seconds. */
+  background: linear-gradient(100deg, var(--ink) 0%, var(--ink) 40%, var(--accent-bright) 50%, var(--ink) 60%, var(--ink) 100%); background-size: 250% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero .hero-copy > h1 { animation: rise .7s .08s cubic-bezier(.2, .8, .2, 1) both, title-shine 7s 1s ease-in-out infinite; }
+@keyframes title-shine { 0%, 60% { background-position: 100% 0; } 100% { background-position: 0 0; } }
 .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; }
 .hero-visual { position: relative; }
 .hero-visual::before { content: ''; position: absolute; z-index: -1; inset: 8% -4% -6% 6%; border-radius: 32px; background: radial-gradient(60% 60% at 60% 50%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 70%); filter: blur(28px); animation: halo 6s ease-in-out infinite alternate; }
