@@ -9,7 +9,7 @@ import { programAddress } from './config';
 import { LivePlayer } from './LivePlayer';
 import { isNearby, locationLabel } from './geo';
 import { IntroMark, LogoMark } from './Logo';
-import { clipUrl, useCameraDirectory, useClipCatalog } from './media';
+import { clipUrl, previewUrl, useCameraDirectory, useClipCatalog, useWorldClips } from './media';
 import { usePlayers } from './players';
 import { useT } from './prefs';
 import type { MessageKey } from './i18n';
@@ -72,9 +72,15 @@ function LiveStage() {
   const camera = useCamera((current?.camera ?? programAddress) as Address);
   const stream = trafficStreams.find((s) => s.name === camera.data?.name);
   const live = stream && !isNearby(stream.country) ? stream : undefined;
-  const clip = current && !live ? catalog.data?.find((c) => c.sha256?.toLowerCase() === bytesToHex(current.clipHash)) : undefined;
+  // DEMO replay rounds run on world clips: show the footage from before the counted window,
+  // so the stage never gives the count away while betting is open.
+  const world = useWorldClips();
+  const worldClip = current && !live ? world.data?.find((c) => c.name === camera.data?.name) : undefined;
+  const clip = current && !live ? worldClip ?? catalog.data?.find((c) => c.sha256?.toLowerCase() === bytesToHex(current.clipHash)) : undefined;
   const fallback = catalog.data?.find((c) => !isNearby(c.country));
   const shown = clip && !isNearby(clip.country) ? clip : fallback;
+  const still = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const loop = !still && shown && shown === worldClip ? previewUrl(shown) : undefined;
   const phase = current && data?.config ? phaseOf(current, now, data.config.challengeSecs) : undefined;
   const place = live ? locationLabel(live.city, live.country)
     : shown ? (shown.city === 'Undisclosed' ? clipTitle(shown, t) : locationLabel(shown.city, shown.country)) : t('landing.noRound');
@@ -84,7 +90,8 @@ function LiveStage() {
     <Link to="/live" className="stage" aria-label={`${t('landing.ctaLive')}: ${place}`}>
       <div className="stage-media">
         {live ? <LivePlayer camera={live} bare /> : <>
-          {shown && <video src={`${clipUrl(shown)}#t=0.1`} preload="metadata" muted playsInline aria-hidden="true" tabIndex={-1} />}
+          {loop ? <video key={loop} src={loop} autoPlay loop muted playsInline aria-hidden="true" tabIndex={-1} />
+            : shown && <video src={`${clipUrl(shown)}#t=0.1`} preload="metadata" muted playsInline aria-hidden="true" tabIndex={-1} />}
           <svg className="stage-line" viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true">
             <line x1="0" y1="34" x2="100" y2="34" />
           </svg>
