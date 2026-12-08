@@ -43,6 +43,8 @@
 .gs-feed li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: 0 8px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); font-size: .8125rem; }
 .gs-addr { font-family: ui-monospace, Menlo, monospace; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
 .gs-amt { grid-column: 1; font-weight: 700; }
+.gs-who { margin-left: 8px; padding: 1px 6px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); font-family: var(--font); font-size: .6875rem; font-style: normal; font-weight: 650; }
+.gs-who-agent { border-color: color-mix(in srgb, var(--over) 50%, transparent); color: var(--over); }
 .gs-feed .gs-tag { grid-row: 1 / 3; grid-column: 2; align-self: center; }
 .gs-empty { color: var(--muted); font-size: .8125rem; }
 .gs-tag { padding: 2px 8px; border-radius: 999px; font-size: .625rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { currentMultipliers, impliedProbabilities, quote } from '../../client/src/index';
 import { beep, buzz, setSound, useSound } from './sound';
 import { fill, gameText } from './gameText';
+import { useDemoWallets } from './players';
 import { usePrefs, useT } from './prefs';
 import './game.css';
 
@@ -134,6 +135,7 @@ function Spark({ history, lo, hi }: { history: number[]; lo: number; hi: number 
 export function GameScreen(p: GameScreenProps) {
   const { lang } = usePrefs();
   const g = gameText[lang];
+  const demo = useDemoWallets();
   const now = useNow();
   const [pick, setPick] = useState<Outcome | null>(null);
   const [stake, setStake] = useState(0.05);
@@ -212,7 +214,9 @@ export function GameScreen(p: GameScreenProps) {
             <ul>
               {p.bets.slice(0, 8).map((b, i) => (
                 <li key={`${b.owner}-${i}`}>
-                  <span className="gs-addr">{short(b.owner)}</span>
+                  <span className="gs-addr">{short(b.owner)}{demo?.has(b.owner) && (
+                    <em className={`gs-who gs-who-${demo.get(b.owner)}`}>{demo.get(b.owner) === 'agent' ? g.agentTag : g.botTag}</em>
+                  )}</span>
                   <span className={`gs-tag gs-${b.outcome}`}>{label(b.outcome)}</span>
                   <span className="gs-amt">{sol(b.amount)} SOL</span>
                 </li>

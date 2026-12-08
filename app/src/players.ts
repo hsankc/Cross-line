@@ -14,11 +14,19 @@ export async function fetchHistory(url: string): Promise<MarketHistory | null> {
   return parseMarketHistory(await response.json());
 }
 
-async function fetchDemoWallets(url: string): Promise<Set<string>> {
+export type DemoKind = 'bot' | 'agent' | 'team';
+
+async function fetchDemoWallets(url: string): Promise<Map<string, DemoKind>> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Demo wallets HTTP ${response.status}`);
-  const list = (await response.json()) as { wallets?: { address?: unknown }[] };
-  return new Set((list.wallets ?? []).flatMap((w) => (typeof w.address === 'string' ? [w.address] : [])));
+  const list = (await response.json()) as { wallets?: { address?: unknown; kind?: unknown }[] };
+  return new Map((list.wallets ?? []).flatMap((w) => (typeof w.address === 'string'
+    ? [[w.address, w.kind === 'bot' || w.kind === 'agent' ? w.kind : 'team'] as const] : [])));
+}
+
+/** Our own wallets by address: demo bots, the example agent (and its owner) and team wallets. */
+export function useDemoWallets() {
+  return useSWR(demoWalletsUrl, fetchDemoWallets, { revalidateOnFocus: false }).data;
 }
 
 export interface PlayerCount {
@@ -32,7 +40,7 @@ export interface PlayerCount {
 }
 
 /** Counts outside players in the rounds that list their bettors. Our own wallets are left out. */
-export function countPlayers(rounds: readonly MarketRound[], ours: ReadonlySet<string>): PlayerCount {
+export function countPlayers(rounds: readonly MarketRound[], ours: { has(address: string): boolean }): PlayerCount {
   const wallets = new Set<string>();
   let bets = 0;
   let counted = 0;
@@ -53,7 +61,7 @@ export function countPlayers(rounds: readonly MarketRound[], ours: ReadonlySet<s
 /** Real players on this program, from the open market history; undefined until both files load. */
 export function usePlayers(): PlayerCount | undefined {
   const history = useSWR(historyUrl, fetchHistory, { refreshInterval: 60_000 });
-  const ours = useSWR(demoWalletsUrl, fetchDemoWallets);
-  if (!history.data || !ours.data) return undefined;
-  return countPlayers(history.data.rounds, ours.data);
+  const ours = useDemoWallets();
+  if (!history.data || !ours) return undefined;
+  return countPlayers(history.data.rounds, ours);
 }
