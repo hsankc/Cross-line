@@ -25,7 +25,7 @@ const SIDES: OddsSide[] = ['under', 'range', 'over'];
  * against this range, shrunk towards the overall win rates of past markets with weight
  * `priorWeight` (add-one smoothed). Traffic changes through the day, so recent counts say
  * more than the whole history; the win rates correct for a range rule that favours a side.
- * Defaults chosen on the Dev3pack archive (see agent/backtest.ts): recent 6, weight 3.
+ * Defaults chosen on the first version's archive (see agent/backtest.ts): recent 6, weight 3.
  */
 export function modelProbabilities(history: PastRound[], cam: string, lo: number, hi: number, opts: { recent?: number; priorWeight?: number } = {}) {
   const recent = opts.recent ?? 6;

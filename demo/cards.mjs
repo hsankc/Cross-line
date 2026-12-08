@@ -51,7 +51,7 @@ const turkish = [
   ['>Beyond<', '>Ötesi<'], ['Independent oracles, staked challenges and a camera-host marketplace.', 'Bağımsız oracle’lar, teminatlı itirazlar ve kamera sahipleri pazarı.'],
   ['Watch the count.', 'Sayımı izle.'], ['>Open source<', '>Açık kaynak<'], ['>Network<', '>Ağ<'],
   ['Solana devnet · DEMO · test SOL only', 'Solana devnet · DEMO · yalnızca test SOL'], ['>Scan to play<', '>Oynamak için tara<'],
-  ['Built by Hasan Kaşıkcı · Dev3pack 2026', 'Hasan Kaşıkcı · Dev3pack 2026'],
+  ['Built by Hasan Kaşıkcı · 2026', 'Hasan Kaşıkcı · 2026'],
 ];
 const used = new Set();
 const longestFirst = [...turkish].sort(([a], [b]) => b.length - a.length);
@@ -261,7 +261,7 @@ const designs = {
         </div>
       </div>
       <div class="qrwrap p" style="--d:.45s"><div class="kicker">Scan to play</div><div class="qr">${qr}<div class="scan"></div></div><div class="url">hsankc.github.io/traffic-bet</div></div>
-      <div class="credit f" style="--d:7.4s">Built by Hasan Kaşıkcı · Dev3pack 2026</div></div>`;
+      <div class="credit f" style="--d:7.4s">Built by Hasan Kaşıkcı · 2026</div></div>`;
   },
 };
 

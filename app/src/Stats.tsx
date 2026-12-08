@@ -11,7 +11,7 @@ import {
   summarizeCameras, summarizeHistory, winningProbability, type MarketHistory, type MarketSide,
 } from './statsData';
 
-/** Rounds of the first version (previous program), read back from devnet by oracle/src/import-dev3pack.ts. */
+/** Rounds of the first version (previous program), read back from devnet by oracle/src/import-archive.ts. */
 const archiveUrl = `${import.meta.env.BASE_URL}data/archive-rounds.json`;
 type Source = 'live' | 'archive';
 const demoHistory = mockMarketHistory();

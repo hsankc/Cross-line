@@ -1,10 +1,10 @@
-// Archive of the Dev3pack rounds (lead-owned). DEMO: devnet, test SOL only.
+// Archive of the first version's rounds (lead-owned). DEMO: devnet, test SOL only.
 // The previous program (traffic_bet, DMJqUq…) never closed its round accounts, so every round
-// played at Dev3pack (27-29 Nov 2026) is still on devnet with its range, count, winner and pools.
+// played in the first version (27-29 Nov 2026) is still on devnet with its range, count, winner and pools.
 // This reads them once and writes them in the open market-history format, so the /stats page and
 // the agent backtest have real data. Old and new rounds are kept in separate files because their
 // ids overlap.
-// Usage: npx tsx oracle/src/import-dev3pack.ts   (reads RPC_URL from the environment)
+// Usage: npx tsx oracle/src/import-archive.ts   (reads RPC_URL from the environment)
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { address, getAddressDecoder, getBase58Decoder, type Address } from '@solana/kit';
 import { connect, retry, ROOT } from './chain.ts';

@@ -27,7 +27,7 @@ const arg = (name: string, fallback?: string) => {
 };
 const HISTORY_URL = arg('history', 'https://raw.githubusercontent.com/hsankc/Cross-line/evidence/market/history.json')!;
 const MIN_EDGE = Number(arg('min-edge', '0.1'));
-/** Older markets read first (the Dev3pack archive); `--archive none` turns it off. */
+/** Older markets read first (the first version's archive); `--archive none` turns it off. */
 const ARCHIVE = arg('archive', 'app/public/data/archive-rounds.json')!;
 const ONCE = process.argv.includes('--once');
 /** Seconds before betting closes when the agent may bet: late enough that the pool says something, early enough for a slow link. */

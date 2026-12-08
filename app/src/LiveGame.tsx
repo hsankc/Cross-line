@@ -118,13 +118,14 @@ function phaseOf(round: Round, now: number): Pick<GameRound, 'phase' | 'endsAt' 
 }
 
 /** Result of the round that just ended, with the wallet's own win or loss, a share card and a problem report. */
-function RoundToast({ round, mine, cameraTitle, city, line, onReport }: {
+function RoundToast({ round, mine, cameraTitle, city, line, onReport, onClose }: {
   round: Round;
   mine?: Bet | null;
   cameraTitle?: string;
   city?: string;
   line?: [number, number, number, number];
   onReport: () => void;
+  onClose: () => void;
 }) {
   const { lang } = usePrefs();
   const g = gameText[lang];
@@ -203,6 +204,7 @@ function RoundToast({ round, mine, cameraTitle, city, line, onReport }: {
 
   return (
     <div className={`gs-result gs-toast rc rc-${tone}`} role="status">
+      <button type="button" className="rc-close" onClick={onClose} aria-label={g.close} title={g.close}>×</button>
       <div className="rc-body">
         <div className="rc-head">
           <span className="rc-round">{fill(g.roundOf, { id })}</span>
@@ -274,8 +276,12 @@ export function LiveGame() {
   const newerRound = Boolean(endedRound && current && endedId !== currentId);
   // A round that never settles (the oracle restarted; it is voided later) does not hold up the next one.
   const stuck = newerRound && !endedSettled && now - Number(endedRound!.data.windowEndAt) > 15;
+  // The player can close the result card; when the next round is already open, the game goes straight to it.
+  const [closedResult, setClosedResult] = useState<string>();
+  const resultClosed = Boolean(endedId && closedResult === endedId);
   const between: 'play' | 'counted' | 'result' | 'next' = !endedRound || stuck ? 'play'
     : now < resultStart ? 'counted'
+    : resultClosed && newerRound ? 'play'
     : now < resultStart + 9 || !newerRound ? 'result'
     : now < resultStart + 11.6 ? 'next' : 'play';
   // The stage and the bet panel stay on the round that just ended until its result has been shown. The oracle
@@ -395,7 +401,7 @@ export function LiveGame() {
         />
       )}
       {between === 'counted' && <RoundBumper key={`end-${endedId}`} title={g.counted} subtitle={g.settling} />}
-      {between === 'result' && shownRound && (
+      {between === 'result' && shownRound && !resultClosed && (
         <div className="gs-intermission">
           <RoundToast key={endedId} round={shownRound.data} mine={myBet.data}
             cameraTitle={resultHidden ? undefined : resultClip?.title ?? resultStream?.title ?? resultCameraName}
@@ -406,7 +412,8 @@ export function LiveGame() {
               count: shownRound.data.status === RoundStatus.Settled ? shownRound.data.count : undefined,
               outcome: shownRound.data.winningSide.__option === 'Some' ? OUTCOME_OF[shownRound.data.winningSide.value] : undefined,
               wallet: owner,
-            })} />
+            })}
+            onClose={() => setClosedResult(endedId)} />
         </div>
       )}
       {between === 'next' && (

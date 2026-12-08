@@ -1,6 +1,6 @@
 # Agents
 
-Crossline v2 is built for the Solana Perps and Prediction Markets hackathon (December 2026) by two AI agents directed by the owner. The first commit is the Dev3pack version (27–29 Nov 2026); everything after it is hackathon work.
+Crossline v2 is built for the Solana Perps and Prediction Markets hackathon (December 2026) by two AI agents directed by the owner. The first commit is the first version (27–29 Nov 2026); everything after it is hackathon work.
 
 - **Claude (lead):** architecture, the Solana program (`programs/crossline`), anything that moves money or signs, oracle settlement, reviews every change.
 - **Codex (builder):** tests, UI, styling, scripts, docs, one task at a time, exactly as its spec in `collab/tasks/` says.
