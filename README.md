@@ -30,6 +30,26 @@ A round takes about 80 seconds, so a market opens, prices, resolves and pays out
 
 > **DEMO.** Runs on Solana devnet with test SOL only. It is not a gambling service and takes no real money.
 
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/v2-landing.jpg" alt="Home page: the live round, wide, with the gold counting line and the three pools"></td>
+    <td width="50%"><img src="docs/images/v2-live.jpg" alt="Live round: the camera, the countdown, live odds per side and the bet feed with demo bots tagged"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Home: the round that is open now</sub></td>
+    <td align="center"><sub>Live round: odds per side, price protection, bet feed</sub></td>
+  </tr>
+</table>
+
+## Who it is for
+
+- **Players** who like a short market they can watch resolve. A round opens, prices, counts and pays in about a minute. Prices come from the other players, not from a house.
+- **Camera hosts.** Anyone with a public road camera can register it and earns 20% of the fee of every round it runs. The program pays the host; hosts cannot bet on their own camera.
+- **Builders and agent authors.** Every market is public JSON and every bet is a program call. A post can carry a bet (Blink), and a bot can trade with a budget the program caps.
+- **People who need traffic counts.** Every round leaves a count with its evidence. Over many rounds that becomes a verified traffic dataset (roadmap).
+
+**Status on 8 December.** The program, the Blink, the agent, the open data and the faucet run on devnet around the clock from the operator's machine. Rounds use the replay show: recorded clips counted offline, labelled DEMO on screen. The 18 live cameras of the first version (live counting with YOLOX) need more bandwidth than the operator's connection has; they return when the oracle moves to a server.
+
 ## What is new in this hackathon
 
 Crossline was first built at the **Dev3pack Solana hackathon (27–29 November 2026)**, in [hsankc/traffic-bet](https://github.com/hsankc/traffic-bet). This repository starts with one import commit of that code ([`30f6a61`](https://github.com/hsankc/Cross-line/commit/30f6a61)). **Everything after that commit was built for the Solana Perps and Prediction Markets hackathon, on 7–8 December 2026.**
@@ -43,6 +63,7 @@ Crossline was first built at the **Dev3pack Solana hackathon (27–29 November 2
 | **D. Agents with on-chain budgets.** An owner funds an `Allowance` for an agent key, with a per-bet cap and an expiry, from the CLI or the `/agents` page. The agent trades with a value model built on the open data and backtested on the archive. Winnings always go to the owner. | No agents. |
 | **Play in 30 seconds.** A wallet with no devnet SOL gets a "Get 0.2 test SOL" button: the worker sends it from a separate faucet wallet, limited per wallet and per network. **Win card:** a winning bet can be shared as an image with the payout, multiplier and round. **Install on the phone:** the site has a web app manifest, so it can be added to the home screen and opens full screen. | A share link for the round proof. |
 | **Real player count.** Each round in `market/history.json` lists the wallets that bet on it. The home page and `/stats` count the outside wallets and their bets. Our own wallets (demo bots, the example agent, the oracle, the faucet) are listed in [`app/public/data/demo-wallets.json`](app/public/data/demo-wallets.json) and left out. | No player count. |
+| **A new home page** that opens on the live round, a shorter menu, and a bet feed that tags our demo bots and the example agent. | Landing page with cards. |
 | Oracle moved to batch payouts and round closing; history publishing. | Oracle, YOLOX vehicle counting, live cameras, evidence archive, browser recount. |
 
 The program, the odds math, the Blink worker, the agent, the market history and the stats page are new code. The vision pipeline, the cameras and most of the web app come from Dev3pack and were adapted to the new program.
@@ -74,7 +95,7 @@ Test SOL has no value. Rounds run while the operator's machine is online; when i
 
 ## Market design
 
-Each round is a **three-way parimutuel market**: three pools, Under, Range and Over. The range `lo–hi` is set from the camera's recent counts so that all three sides are plausible. Under wins if the count is `< lo`, Range if `lo ≤ count ≤ hi`, Over if `count > hi`.
+Each round is a **three-way parimutuel market**: three pools, Under, Range and Over. The range `lo–hi` is set from recent counts so that all three sides are plausible. The replay show reuses a few recorded clips with fixed counts, so there the line also moves by a random step of up to 3 that does not depend on the clip; without it, the clip alone decided the side. Under wins if the count is `< lo`, Range if `lo ≤ count ≤ hi`, Over if `count > hi`.
 
 **Price.** A side's implied probability is its share of the total pool. Its multiplier is what one lamport on that side returns if it wins:
 
@@ -124,6 +145,8 @@ When a round resolves or is voided, the oracle appends a record to [`market/hist
 
 All of it can be downloaded. The live market is also served as JSON at `/api/markets`.
 
+<p align="center"><img src="docs/images/v2-stats.jpg" alt="Open market data page: findings from the archive, totals and the calibration chart" width="80%"></p>
+
 **The Dev3pack archive.** The previous program never closed its round accounts, so every round played at Dev3pack is still on devnet. [`oracle/src/import-dev3pack.ts`](oracle/src/import-dev3pack.ts) reads them back into the same format: 1,087 finished three-way rounds (923 settled, 164 voided), 25 cameras, 40.6 test SOL in 1,580 bets. The first night's 385 two-way rounds used an older layout and are left out. `/stats` opens on this archive until the new program has played enough rounds. What it showed:
 
 - **Under won 45.1% of the time, Range 28.3%, Over 26.7%.** Counts are small: the median is 3 vehicles in 30 seconds, and 29% of windows counted none. A range of median ± 1 cannot split such counts evenly. We replayed other range rules on the archive (terciles, shorter windows, a drift correction) and none balanced the sides much better. The fix is a longer counting window, which is on the roadmap. A parimutuel market does not need even sides, but its prices should reflect them.
@@ -141,7 +164,9 @@ revoke_allowance()                                       owner takes back what i
 
 The program checks that each bet is at most `per_bet_cap`, that the allowance has not expired and that the budget covers the stake. The position belongs to the **owner**, so winnings and refunds go to the owner's wallet. The agent's key pays transaction fees. The rent of a new bet account comes out of the budget and returns to the owner when the bet closes. The agent cannot send the budget anywhere else.
 
-Owners can grant, top up and revoke budgets from the **`/agents` page** with their wallet, or from the CLI below.
+Owners can grant, top up and revoke budgets from the **`/agents` page** with their wallet, or from the CLI below. The page also shows the example agent we run, read from its allowance on-chain: budget left, cap, spent and number of bets. Its bets carry an "agent" tag in the live bet feed.
+
+<p align="center"><img src="docs/images/v2-agents.jpg" alt="Agents page: grant a budget, and the example agent's allowance read on-chain" width="80%"></p>
 
 [`agent/agent.ts`](agent/agent.ts) is an example agent. For the open round it estimates P(Under / Range / Over) from the open market history. It takes the camera's last 6 counts against this round's range and blends them with the win rates of past markets, which corrects for the Under bias above. It compares that with the pool's price and, if one side's expected value clears 10%, bets a quarter-Kelly stake with price protection. It reads the Dev3pack archive first and the live history after it. Every decision is logged with the model's numbers. The model is in [`agent/model.ts`](agent/model.ts) and has tests.
 
