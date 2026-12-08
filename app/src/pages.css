@@ -4,6 +4,7 @@
 .camera-live.ready video { opacity: 1; }
 .camera-live::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.35), transparent 35%); pointer-events: none; }
 .camera-pulse { position: absolute; z-index: 1; top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; background: rgba(5, 5, 5, .78); color: #f4efe3; font-size: .6875rem; font-weight: 750; letter-spacing: .06em; }
+.camera-state { position: absolute; z-index: 1; inset: auto 0 0; padding: 10px 14px; color: rgba(244, 239, 227, .72); font-size: .8125rem; }
 .camera-pulse i { width: 7px; height: 7px; border-radius: 50%; background: #ff4d57; animation: camera-blink 1.4s ease-in-out infinite; }
 @keyframes camera-blink { 50% { opacity: .35; } }
 .camera-place { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }

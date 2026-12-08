@@ -50,10 +50,11 @@ const releaseSlot = () => { const next = thumbWaiting.shift(); if (next) next();
 
 /** First frame of a live HLS camera, loaded only when the card scrolls into view, then released. */
 function LiveThumb({ stream }: { stream: TrafficStream }) {
+  const t = useT();
   const box = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const snap = useRef<HTMLCanvasElement>(null);
-  const [ready, setReady] = useState(false);
+  const [state, setState] = useState<'waiting' | 'loading' | 'ready' | 'failed'>('waiting');
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -62,10 +63,13 @@ function LiveThumb({ stream }: { stream: TrafficStream }) {
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       observer.disconnect();
+      setState('loading');
       void takeSlot().then(() => new Promise<void>((resolve) => void import('hls.js').then(({ default: Hls }) => {
         const v = video.current;
         if (!v) { resolve(); return; }
-        const fallback = window.setTimeout(resolve, 15000);
+        // A stream that never answers gives its slot to the next card.
+        const fallback = window.setTimeout(() => { hls?.destroy(); setState('failed'); resolve(); }, 15000);
+        const fail = () => { window.clearTimeout(fallback); hls?.destroy(); setState('failed'); resolve(); };
         // Keep the frame on a canvas: releasing the player clears the video element.
         const done = () => {
           window.clearTimeout(fallback);
@@ -75,13 +79,14 @@ function LiveThumb({ stream }: { stream: TrafficStream }) {
             c.height = v.videoHeight;
             try { c.getContext('2d')?.drawImage(v, 0, 0); } catch { /* a tainted frame stays on the video */ }
           }
-          setReady(true);
+          setState('ready');
           v.pause();
           timer = window.setTimeout(() => { hls?.destroy(); resolve(); }, 400);
         };
         if (Hls.isSupported()) {
           const instance = new Hls({ maxBufferLength: 12, maxMaxBufferLength: 12 }) // must fit one 10 s segment;
           hls = instance;
+          instance.on(Hls.Events.ERROR, (_, error) => { if (error.fatal) fail(); });
           instance.loadSource(stream.hlsUrl);
           instance.attachMedia(v);
           v.addEventListener('loadeddata', done, { once: true });
@@ -90,6 +95,7 @@ function LiveThumb({ stream }: { stream: TrafficStream }) {
           v.crossOrigin = 'anonymous';
           v.src = stream.hlsUrl;
           v.addEventListener('loadeddata', done, { once: true });
+          v.addEventListener('error', fail, { once: true });
         }
       }))).finally(releaseSlot);
     }, { rootMargin: '120px' });
@@ -97,10 +103,13 @@ function LiveThumb({ stream }: { stream: TrafficStream }) {
     return () => { observer.disconnect(); window.clearTimeout(timer); hls?.destroy(); };
   }, [stream.hlsUrl]);
   return (
-    <div className={ready ? 'camera-live ready' : 'camera-live'} ref={box}>
+    <div className={state === 'ready' ? 'camera-live ready' : 'camera-live'} ref={box}>
       <video ref={video} muted playsInline aria-label={stream.title} />
       <canvas ref={snap} aria-hidden="true" />
-      <span className="camera-pulse"><i /> LIVE</span>
+      <span className="camera-pulse"><i /> {t('live.live')}</span>
+      {state === 'loading' || state === 'failed' ? (
+        <span className="camera-state">{t(state === 'failed' ? 'video.unavailable' : 'video.connecting')}</span>
+      ) : null}
     </div>
   );
 }
