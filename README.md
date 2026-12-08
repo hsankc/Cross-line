@@ -122,20 +122,23 @@ Moving the oracle to an always-on server is the first item on the [roadmap](#roa
 
 ## Screens
 
-| Home: the open round and the latest results | Live round: odds, price protection, bet feed |
+Every page of the live site, taken on 8 December from the running devnet show.
+
+| Live round: vehicles crossing the gold line are counted, odds, bet feed | Round result: the count, the winning side, share card, proof, report |
 | --- | --- |
-| ![Home page: the pitch on the left, the open round with its gold counting line on the right, totals and the results ticker](docs/images/landing.jpg) | ![Live round: the result card on the camera, the three sides with their ranges, stake buttons and the Share as Blink button](docs/images/live.jpg) |
+| ![Live round on I-10 in Baton Rouge: the gold counting line across the lanes, 8 vehicles counted, 19 seconds left, odds for Under, Range and Over, stake buttons, Share as Blink and the live bet feed](docs/images/live.jpg) | ![Result card over the camera: round 1011 on I-10 at LA 30, 7 vehicles crossed the line, Over won, with Share card, Round proof and Report a problem buttons](docs/images/live-result.jpg) |
+| **Home: the open round and the latest results** | **Cameras: every camera with its poster, rounds and host fees** |
+| ![Home page: the pitch on the left, the open round with its gold counting line on the right, totals and the results ticker](docs/images/landing.jpg) | ![Cameras page: camera cards with posters, approval state, rounds played and the host's fees](docs/images/cameras.jpg) |
+| **Round proof: anyone checks the result against the chain** | **Share card for a round (1080×1080 PNG)** |
+| ![Round proof page: the detections replayed on the gold line, and the source commitment, evidence hash and vehicle count each matching the on-chain value](docs/images/proof.jpg) | ![Share card of round 1015 on I-10 at the I-10/I-12 Split: the camera picture with the gold line, 20 vehicles crossed the line, Over won, the Under, Range and Over ranges](docs/images/share-card.jpg) |
 | **Open market data** | **Agents with a budget** |
 | ![Stats page: what the data taught us, totals and the calibration chart](docs/images/stats.jpg) | ![Agents page: grant a budget and the example agent's allowance read on-chain](docs/images/agents.jpg) |
+| **Bet from a link (Solana Actions and Blinks)** | **Host a camera and earn 20% of its fees** |
+| ![Bet from a link page: the open round as a Blink card with its three sides, ready to share](docs/images/blink.jpg) | ![Host a camera page: how hosting works and the form to register a camera](docs/images/host.jpg) |
+| **How it works** | **Leaderboard** |
+| ![How it works page: the five steps of a round and who does what](docs/images/how-it-works.jpg) | ![Leaderboard of wallets by net result, demo bots and the agent tagged](docs/images/leaderboard.jpg) |
 
-<details>
-<summary><b>More screens</b>: leaderboard, phone</summary>
-
-| Leaderboard | Live game on a phone |
-| --- | --- |
-| ![Leaderboard of wallets by net result, demo bots and the agent tagged](docs/images/leaderboard.jpg) | <img src="docs/images/live-mobile.jpg" alt="Live game on a phone" width="260"> |
-
-</details>
+<p align="center"><img src="docs/images/live-mobile.jpg" alt="Live game on a phone: the camera with the gold line and 12 vehicles counted, then the three sides and the stake buttons" width="300"><br><sub>The live game on a phone</sub></p>
 
 *Screenshots of the deployed site on devnet.*
 
