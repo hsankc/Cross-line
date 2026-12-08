@@ -49,31 +49,35 @@ function How() {
 }
 
 type NavItem = [string, MessageKey, MessageKey, string];
-/** The four pages most visitors want, and the ones the phone bar shows; the rest sit inline on wide screens and under More otherwise. */
-const nav: NavItem[] = [
-  ['/live', 'nav.live', 'nav.short.live', 'M3 12h4l3-8 4 16 3-8h4'],
-  ['/stats', 'nav.data', 'nav.data', 'M4 4v16h16M8 15l4-4 3 2 5-6'],
-  ['/agents', 'nav.agents', 'nav.agents', 'M5 8h14v11H5zM12 5v3M2 12v3M22 12v3M9 12v1M15 12v1M10 16h4'],
-  ['/how', 'nav.how', 'nav.short.how', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5v.5'],
+/**
+ * One header row, like the first Crossline site. Every page shows on wide screens; narrower ones fold the
+ * rest into More. Tiers: 'a' always inline, 'c' inline from 1200px, 'b' inline from 1400px.
+ * The phone bar shows Live, Cameras, Bets, Leaderboard and More.
+ */
+const pages: (readonly [...NavItem, 'a' | 'b' | 'c'])[] = [
+  ['/live', 'nav.live', 'nav.short.live', 'M3 12h4l3-8 4 16 3-8h4', 'a'],
+  ['/cameras', 'nav.cameras', 'nav.short.cameras', 'M3 7h13v10H3zM16 10l5-3v10l-5-3', 'a'],
+  ['/bets', 'nav.bets', 'nav.short.bets', 'M4 5h16v14H4zM4 10h16M9 15h6', 'a'],
+  ['/leaderboard', 'nav.leaderboard', 'nav.short.leaderboard', 'M7 21h10M12 17v4M6 4h12v5a6 6 0 0 1-12 0zM6 6H3a3 3 0 0 0 3 4M18 6h3a3 3 0 0 1-3 4', 'c'],
+  ['/stats', 'nav.data', 'nav.data', 'M4 4v16h16M8 15l4-4 3 2 5-6', 'b'],
+  ['/agents', 'nav.agents', 'nav.agents', 'M5 8h14v11H5zM12 5v3M2 12v3M22 12v3M9 12v1M15 12v1M10 16h4', 'b'],
+  ['/blink', 'nav.blink', 'nav.blink', 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1', 'b'],
+  ['/host', 'nav.host', 'nav.short.host', 'M12 3v18M3 12h18', 'b'],
+  ['/how', 'nav.how', 'nav.short.how', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5v.5', 'c'],
 ];
-const more: NavItem[] = [
-  ['/cameras', 'nav.cameras', 'nav.short.cameras', 'M3 7h13v10H3zM16 10l5-3v10l-5-3'],
-  ['/bets', 'nav.bets', 'nav.short.bets', 'M4 5h16v14H4zM4 10h16M9 15h6'],
-  ['/leaderboard', 'nav.leaderboard', 'nav.short.leaderboard', 'M7 21h10M12 17v4M6 4h12v5a6 6 0 0 1-12 0zM6 6H3a3 3 0 0 0 3 4M18 6h3a3 3 0 0 1-3 4'],
-  ['/blink', 'nav.blink', 'nav.blink', 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'],
-  ['/host', 'nav.host', 'nav.short.host', 'M12 3v18M3 12h18'],
-];
+const folded = pages.filter(([, , , , tier]) => tier !== 'a');
 
 const NavIcon = ({ d }: { d: string }) => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d={d} /></svg>
 );
 
-/** One header link. Live is the main event, so it sits in the middle as a pill with a pulsing dot; extras only show inline on wide screens. */
-function NavItemLink({ item: [to, long, short, icon], extra }: { item: NavItem; extra?: boolean }) {
+/** One header link. Live carries an on-air dot. */
+function NavItemLink({ item: [to, long, short, icon, tier] }: { item: typeof pages[number] }) {
   const t = useT();
   const live = to === '/live';
+  const phone = to === '/leaderboard' ? ' nav-phone' : '';
   return (
-    <NavLink to={to} className={({ isActive }) => [live ? 'nav-live' : '', extra ? 'nav-extra' : '', isActive ? 'active' : ''].filter(Boolean).join(' ')}>
+    <NavLink to={to} className={({ isActive }) => `nav-${tier}${phone}${live ? ' nav-live' : ''}${isActive ? ' active' : ''}`}>
       {live && <i className="live-dot" aria-hidden="true" />}
       <NavIcon d={icon} />
       <span className="nav-long">{t(long)}</span><span className="nav-short">{t(short)}</span>
@@ -98,7 +102,7 @@ function NavMore() {
       document.removeEventListener('keydown', escape);
     };
   }, [open]);
-  const here = more.some(([to]) => pathname.startsWith(to));
+  const here = folded.some(([to]) => pathname.startsWith(to));
   return (
     <div className="nav-more" ref={root}>
       <button type="button" className={here ? 'active' : undefined} aria-expanded={open} aria-controls="nav-more-menu"
@@ -108,8 +112,8 @@ function NavMore() {
       </button>
       {open && (
         <div className="nav-more-menu" id="nav-more-menu">
-          {more.map(([to, long, , icon]) => (
-            <NavLink key={to} to={to}><NavIcon d={icon} />{t(long)}</NavLink>
+          {folded.map(([to, long, , icon, tier]) => (
+            <NavLink key={to} to={to} className={`m-${tier}${to === '/leaderboard' ? ' m-phone' : ''}`}><NavIcon d={icon} />{t(long)}</NavLink>
           ))}
         </div>
       )}
@@ -128,20 +132,8 @@ function Shell() {
             <Wordmark size={30} />
           </Link>
           <nav className="site-nav" aria-label={t('nav.label')}>
-            <div className="nav-side nav-before">
-              <NavItemLink item={more[0]} extra />
-              <NavItemLink item={more[1]} extra />
-              <NavItemLink item={nav[1]} />
-              <NavItemLink item={nav[2]} />
-            </div>
-            <NavItemLink item={nav[0]} />
-            <div className="nav-side nav-after">
-              <NavItemLink item={more[2]} extra />
-              <NavItemLink item={more[3]} extra />
-              <NavItemLink item={more[4]} extra />
-              <NavItemLink item={nav[3]} />
-              <NavMore />
-            </div>
+            {pages.map((item) => <NavItemLink key={item[0]} item={item} />)}
+            <NavMore />
           </nav>
           <div className="header-tools">
             <PrefControls />

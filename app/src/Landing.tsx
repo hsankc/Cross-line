@@ -254,7 +254,12 @@ export function Landing() {
   ]);
   const settled = history.data?.rounds.filter((r) => r.count !== null).length;
   const steps = [1, 2, 3, 4] as const;
-  const ways = [[1, '/live'], [2, '/blink'], [3, '/stats'], [4, '/agents']] as const;
+  const ways = [
+    [1, '/live', 'M3 12h4l3-8 4 16 3-8h4'],
+    [2, '/blink', 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'],
+    [3, '/stats', 'M4 4v16h16M8 15l4-4 3 2 5-6'],
+    [4, '/agents', 'M5 8h14v11H5zM12 5v3M2 12v3M22 12v3M9 12v1M15 12v1M10 16h4'],
+  ] as const;
   const players = usePlayers();
   return (
     <div className="landing" ref={revealRoot}>
@@ -291,8 +296,9 @@ export function Landing() {
           <div className="track-rail" aria-hidden="true"><i className="track-fill" /><i className="track-car" /></div>
           <ol className="track-steps">
             {steps.map((n) => (
-              <li key={n}>
+              <li key={n} className={`lcard step-card n${n}`}>
                 <span className={`track-node n${n}`} aria-hidden="true" />
+                <span className="step-no">0{n}</span>
                 <h3>{t(`landing.step${n}.title`)}</h3>
                 <p>{t(`landing.step${n}.text`)}</p>
               </li>
@@ -307,9 +313,12 @@ export function Landing() {
           <p>{t('landing.ways.lead')}</p>
         </div>
         <ul className="ways">
-          {ways.map(([n, path]) => (
+          {ways.map(([n, path, icon]) => (
             <li key={path}>
-              <Link to={path}>
+              <Link to={path} className="lcard way-card">
+                <span className="way-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></svg>
+                </span>
                 <h3>{t(`landing.ways${n}.title`)}</h3>
                 <p>{t(`landing.ways${n}.text`)}</p>
                 <span className="text-link">{t(`landing.ways${n}.link`)}</span>
@@ -329,7 +338,7 @@ export function Landing() {
           <h2 className="section-title">{t('landing.why.title')}</h2>
           <dl>
             {([1, 2, 3, 4] as const).map((n) => (
-              <div key={n}><dt>{t(`landing.why${n}.title`)}</dt><dd>{t(`landing.why${n}.text`)}</dd></div>
+              <div key={n} className="lcard"><dt>{t(`landing.why${n}.title`)}</dt><dd>{t(`landing.why${n}.text`)}</dd></div>
             ))}
           </dl>
         </div>
