@@ -68,12 +68,12 @@ curl -fsSL https://raw.githubusercontent.com/hsankc/Cross-line/main/scripts/serv
 GITHUB_TOKEN=TOKEN SHOW=live bash setup.sh
 ```
 
-`SHOW=live` canlı kameraları açar. Kayıtlı kliplerle devam etmek için `SHOW=replay` yaz. Sonda dört satır `active` görmelisin: show, bots, agent, blink.
+`SHOW=live` canlı kameraları açar. Kayıtlı kliplerle devam etmek için `SHOW=replay` yaz. Sonda beş satır `active` görmelisin: show, bots, agent, refill, blink.
 
 ## Sonra
 
 - Loglar: `journalctl -u crossline-show -f` (ya da `crossline-blink`, `crossline-agent`, `crossline-bots`).
 - Güncelleme ya da mod değişimi: `GITHUB_TOKEN=TOKEN SHOW=replay bash setup.sh` komutunu tekrar çalıştır.
-- Durdurma: `sudo systemctl stop crossline-show crossline-bots crossline-agent crossline-blink`.
+- Durdurma: `sudo systemctl stop crossline-show crossline-bots crossline-agent crossline-refill crossline-blink`.
 - Oracle, 7 gün boyunca işlemcisi, ağı ve belleği %20'nin altında kalan ücretsiz sunucuyu geri alabiliyor. Canlı kameralar işlemciyi yeterince kullanır. Replay show çok hafif kalır.
 - Sunucu çalışmazsa bilgisayar yedek: `bash scripts/show.sh replay` ve Blink yeniden açılır.

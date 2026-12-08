@@ -13,7 +13,7 @@ mkdir -p "$tmp/keys" "$tmp/blink"
 grep -E '^RPC_URL=' .env > "$tmp/.env"
 cp "$HOME/.config/solana/id.json" "$tmp/keys/operator.json"   # oracle and camera admin (devnet)
 cp -r keys/bots keys/hosts keys/faucet "$tmp/keys/"            # demo bots, camera hosts, faucet
-cp keys/agent.json "$tmp/keys/"                                # example agent
+cp keys/agent.json keys/agent-owner.json "$tmp/keys/"          # example agent and the demo owner that refills its budget
 cp blink/.dev.vars "$tmp/blink/.dev.vars"                      # RPC_URL and FAUCET_KEY for the worker
 
 tar -czf "$out" -C "$tmp" .env keys blink

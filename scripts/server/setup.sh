@@ -3,7 +3,7 @@
 # Installs Node 22 and cloudflared, clones the repo, unpacks the secrets made by pack-secrets.sh,
 # installs packages and the YOLOX models, and runs four systemd services that restart on failure
 # and on reboot: the show (replay or live cameras), the demo bots, the example agent and the
-# Blink worker with its tunnel. No inbound port is needed: the tunnels are outbound.
+# Blink worker with its tunnel, plus a refill loop that tops up the agent's budget from its owner's winnings. No inbound port is needed: the tunnels are outbound.
 #
 # Usage, on the server, with crossline-secrets.tar.gz in the home folder:
 #   curl -fsSL https://raw.githubusercontent.com/hsankc/Cross-line/main/scripts/server/setup.sh -o setup.sh
@@ -16,6 +16,7 @@ SHOW="${SHOW:-replay}"
 REPO_DIR="$HOME/Cross-line"
 SECRETS="${SECRETS:-$HOME/crossline-secrets.tar.gz}"
 OWNER=8NUSHqAzgzxDY7gJf6N6pxtdvxLAZn7BE3HLGwTJ16qy   # wallet that gave the example agent its budget
+AGENT=2Y8oVcoB5Bonkh1XMr8e8KSZkEAgqxhCJgV9k5jwfuLC   # the example agent's key
 case "$SHOW" in replay|live) ;; *) echo "SHOW must be replay or live"; exit 1;; esac
 [ -f "$SECRETS" ] || [ -f "$REPO_DIR/keys/operator.json" ] || { echo "missing $SECRETS"; exit 1; }
 [ -n "${GITHUB_TOKEN:-}" ] || [ -f "$HOME/.git-credentials" ] || { echo "set GITHUB_TOKEN"; exit 1; }
@@ -92,12 +93,13 @@ EOF
 unit show "$show_cmd"
 unit bots "npm -w oracle run bots -- --count 2"
 unit agent "npx tsx agent/agent.ts --owner $OWNER"
+unit refill "npx tsx agent/allowance.ts refill --owner keys/agent-owner.json --agent $AGENT --min 0.1 --budget 0.2 --reserve 0.1"
 unit blink "npx tsx oracle/src/blink-host.ts"
 sudo systemctl daemon-reload
-sudo systemctl enable crossline-show crossline-bots crossline-agent crossline-blink
-sudo systemctl restart crossline-show crossline-bots crossline-agent crossline-blink
+sudo systemctl enable crossline-show crossline-bots crossline-agent crossline-refill crossline-blink
+sudo systemctl restart crossline-show crossline-bots crossline-agent crossline-refill crossline-blink
 
 echo "== done ($SHOW show)"
 sleep 5
-for s in show bots agent blink; do printf '%-7s %s\n' "$s" "$(systemctl is-active crossline-$s)"; done
+for s in show bots agent refill blink; do printf '%-7s %s\n' "$s" "$(systemctl is-active crossline-$s)"; done
 echo "Logs: journalctl -u crossline-show -f   (or crossline-blink, crossline-agent, crossline-bots)"
