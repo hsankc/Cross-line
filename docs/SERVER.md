@@ -17,7 +17,7 @@ Sunucu, açık veriyi ve Blink adresini `evidence` dalına yazacak. Bunun için 
 ## 2. Oracle Cloud hesabı (15–20 dk, sen)
 
 1. https://www.oracle.com/cloud/free → hesap aç. Kart doğrulaması istenir: ön ödemeli ya da sanal kart kabul edilmez, para çekilmez.
-2. **Home region** seçimi sonradan değişmez. Avrupa'dan bir bölge seç (ör. Frankfurt).
+2. **Home region** seçimi sonradan değişmez. Avrupa'dan kalabalık olmayan bir bölge seç (ör. Italy Northwest, Milan). Frankfurt ve Amsterdam'da ücretsiz ARM makine çoğu zaman dolu.
 
 ## 3. Cloud Shell'de SSH anahtarı (2 dk, sen)
 
