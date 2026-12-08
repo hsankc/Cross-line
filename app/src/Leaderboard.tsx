@@ -1,6 +1,8 @@
 import useSWR from 'swr';
+import { Link } from 'react-router-dom';
 import { useConnectedWallet } from '@solana/kit-plugin-wallet/react';
 import { EVIDENCE_BASE } from './media';
+import { useDemoWallets } from './players';
 import { ShortAddress } from './Wallet';
 import { walletClient } from './wallet-client';
 import { usePrefs, useT } from './prefs';
@@ -24,6 +26,7 @@ export function Leaderboard() {
   const { lang } = usePrefs();
   const { data, isLoading } = useBoard();
   const me = useConnectedWallet(walletClient)?.account.address;
+  const ours = useDemoWallets();
   const sol = (value: number) => value.toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 3 });
   const players = data?.players ?? [];
   return (
@@ -43,7 +46,8 @@ export function Leaderboard() {
               <span className={i < 3 ? `rank top${i + 1}` : 'rank'}>{i + 1}</span>
               <span className="who">
                 <ShortAddress value={p.wallet} />
-                {p.bot && <span className="tag">{t('leaderboard.bot')}</span>}
+                {ours?.get(p.wallet) === 'agent' ? <span className="tag agent">{t('leaderboard.agent')}</span>
+                  : (p.bot || ours?.get(p.wallet) === 'bot') && <span className="tag">{t('leaderboard.bot')}</span>}
                 {p.wallet === me && <span className="tag over">{t('leaderboard.you')}</span>}
               </span>
               <span>{p.bets}</span>
@@ -54,7 +58,10 @@ export function Leaderboard() {
           ))}
         </ol>
       ) : (
-        <p className="panel empty">{isLoading ? t('live.loading') : t('leaderboard.empty')}</p>
+        <div className="panel empty board-empty">
+          <p>{isLoading ? t('live.loading') : t('leaderboard.empty')}</p>
+          {!isLoading && <Link className="btn primary-btn" to="/live">{t('leaderboard.cta')}</Link>}
+        </div>
       )}
       {data && <p className="muted small board-note">{t('leaderboard.note', { time: new Date(data.updatedAt * 1000).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }) })}</p>}
     </>

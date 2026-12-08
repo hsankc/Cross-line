@@ -10,6 +10,7 @@ import {
 } from '@traffic-bet/client';
 import { connect, nowSecs, numArg, PUBLIC_DIR, retry, ROOT, signerAt, sleep } from './chain.ts';
 import { betsOf, finishAgain, finishRound } from './finish.ts';
+import { loadLeaderboard, recordRound } from './leaderboard.ts';
 import { addRecord, HISTORY_PATH, parseHistory, recordOf } from './market-history.ts';
 import { publishFiles, readEvidenceFile, syncEvidence } from './publish.ts';
 import { loadLegacyClips, loadWorldClips, type ReplayClip } from './replay-catalog.ts';
@@ -199,6 +200,17 @@ async function runShow(candidates: Candidate[]) {
     }).catch(error => console.error(`history: ${(error as Error).message.slice(0, 120)}`));
   }
 
+  let board: Promise<void> | undefined;
+  /** Adds a settled round's bets to the public leaderboard (before payout closes the bet accounts). */
+  function publishBoard(round: Address) {
+    historyChain = historyChain.then(async () => {
+      await (synced ??= syncEvidence());
+      await (board ??= loadLeaderboard());
+      const state = await retry(() => fetchMaybeRound(client.rpc, round, confirmed));
+      if (state.exists) await recordRound(client, round, state.data);
+    }).catch(error => console.error(`leaderboard: ${(error as Error).message.slice(0, 120)}`));
+  }
+
   async function settle(round: Address, clip: ReplayClip, hash: string, deadline: number) {
     const instruction = getSettleRoundInstruction({
       oracle: client.payer, config: configPda, round, count: clip.expected, evidenceHash: hexToBytes(hash),
@@ -282,6 +294,7 @@ async function runShow(candidates: Candidate[]) {
       }
       console.log(`round ${id}: ${outcome}${settled ? ` (${clip.expected} vehicles, evidence ${material.evidenceSha.slice(0, 12)})` : ''}`);
       // Read the bettors now: payout closes the bet accounts after the challenge window.
+      if (settled) publishBoard(round);
       publishHistory(round, clip.name, (await betsOf(client, round).catch(() => [])).map(b => b.owner));
       await collectDue().catch(error => console.error(`fees: ${(error as Error).message}`));
     }

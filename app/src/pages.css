@@ -44,6 +44,9 @@
 .net.up { color: var(--over); }
 .net.down { color: var(--under); }
 .board-note { margin: 10px 4px; }
+.tag.agent { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-text); }
+.board-empty { display: grid; justify-items: start; gap: 4px; }
+.board-empty p { margin: 0; max-width: 56ch; }
 @media (max-width: 640px) {
   .board-row { grid-template-columns: 30px minmax(0, 1fr) 96px; padding: 10px 12px; }
   .board-row > span:nth-child(3), .board-row > span:nth-child(4), .board-row > span:nth-child(5) { display: none; }

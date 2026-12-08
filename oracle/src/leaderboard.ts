@@ -3,6 +3,7 @@
 // works out what each bet pays with the program's own rule, and adds it to per-wallet totals that
 // are published as live/leaderboard.json on the public evidence branch.
 import { readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { Address } from '@solana/kit';
 import {
   getBetDecoder, getBetSize, RoundStatus, Side, CROSSLINE_PROGRAM_ADDRESS, type Round,
@@ -20,7 +21,7 @@ export async function loadLeaderboard() {
   try {
     const dir = new URL('keys/bots/', ROOT);
     bots = new Set(await Promise.all(readdirSync(dir).filter(f => f.endsWith('.json'))
-      .map(async f => (await signerAt(new URL(f, dir).pathname.replace(/^\/([A-Za-z]:)/, '$1'))).address as string)));
+      .map(async f => (await signerAt(fileURLToPath(new URL(f, dir)))).address as string)));
   } catch { /* no bots on this machine */ }
   const bytes = await readEvidenceFile(PATH).catch(() => undefined);
   if (!bytes) return;
@@ -54,6 +55,7 @@ export async function recordRound(client: OperatorClient, address: Address, roun
     const bet = getBetDecoder().decode(Buffer.from(account.data[0], 'base64'));
     const paid = payoutOf(round, bet.side, bet.amount);
     const p = players.get(bet.owner) ?? { wallet: bet.owner, bot: bots.has(bet.owner), bets: 0, wins: 0, staked: 0, won: 0 };
+    p.bot ||= bots.has(bet.owner);
     p.bets += 1;
     if (round.status === RoundStatus.Settled && paid > bet.amount) p.wins += 1;
     p.staked += Number(bet.amount) / 1e9;
