@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import useSWR from 'swr';
 import { bytesToHex } from '../../client/src/index';
 import { clipTitle } from './Cameras';
 import type { Address } from '@solana/kit';
@@ -9,9 +10,11 @@ import { programAddress } from './config';
 import { LivePlayer } from './LivePlayer';
 import { isNearby, locationLabel } from './geo';
 import { IntroMark, LogoMark } from './Logo';
-import { clipUrl, previewUrl, useCameraDirectory, useClipCatalog, useWorldClips } from './media';
-import { usePlayers } from './players';
-import { useT } from './prefs';
+import { FaucetCard } from './Faucet';
+import { clipUrl, previewUrl, useCameraDirectory, useClipCatalog, useWorldClips, type Clip } from './media';
+import { fetchHistory, historyUrl, usePlayers } from './players';
+import { usePrefs, useT } from './prefs';
+import type { MarketRound } from './statsData';
 import type { MessageKey } from './i18n';
 import { formatSol, phaseOf, useClock } from './round';
 
@@ -60,8 +63,40 @@ export function Intro() {
 }
 
 const SIDES = [['under', 'side.Under'], ['range', 'side.Range'], ['over', 'side.Over']] as const;
+const WIN_LABEL = { under: 'side.Under', range: 'side.Range', over: 'side.Over' } as const;
 
-/** The live round, wide: the camera with its gold line, the phase and clock, and the three pools. */
+const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/** The counting segment [x1, y1, x2, y2] as fractions of the frame: the clip's angled line, or its legacy axis line. */
+function countLine(clip: Clip): [number, number, number, number] {
+  const line = (clip.count as { line?: number[] }).line;
+  if (line?.length === 4 && line.every(Number.isFinite)) return line as [number, number, number, number];
+  return clip.count.axis === 'x' ? [clip.count.pos, 0, clip.count.pos, 1] : [0, clip.count.pos, 1, clip.count.pos];
+}
+
+/** The gold line over the footage, where the detector counts: a steady stroke, a glow, and a light running along it. */
+function CountLine({ clip }: { clip: Clip }) {
+  const t = useT();
+  const w = clip.width || 854;
+  const h = clip.height || 480;
+  const [x1, y1, x2, y2] = countLine(clip);
+  const d = `M ${x1 * w} ${y1 * h} L ${x2 * w} ${y2 * h}`;
+  return (
+    <>
+      <svg className="count-line" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
+        <path className="cl-glow" d={d} />
+        <path className="cl-base" d={d} />
+        <path className="cl-run" d={d} pathLength={100} />
+      </svg>
+      {[[x1, y1], [x2, y2]].map(([x, y], i) => (
+        <i key={i} className="cl-end" style={{ left: `${x * 100}%`, top: `${y * 100}%` }} aria-hidden="true" />
+      ))}
+      <span className="cl-label" style={{ left: `${((x1 + x2) / 2) * 100}%`, top: `${((y1 + y2) / 2) * 100}%` }} aria-hidden="true">{t('landing.lineHint')}</span>
+    </>
+  );
+}
+
+/** The live round as a card: the camera with its gold line, the phase and clock, and the three pools. */
 function LiveStage() {
   const t = useT();
   const now = useClock(500);
@@ -77,24 +112,22 @@ function LiveStage() {
   const world = useWorldClips();
   const worldClip = current && !live ? world.data?.find((c) => c.name === camera.data?.name) : undefined;
   const clip = current && !live ? worldClip ?? catalog.data?.find((c) => c.sha256?.toLowerCase() === bytesToHex(current.clipHash)) : undefined;
-  const fallback = catalog.data?.find((c) => !isNearby(c.country));
+  const fallback = world.data?.[0] ?? catalog.data?.find((c) => !isNearby(c.country));
   const shown = clip && !isNearby(clip.country) ? clip : fallback;
-  const still = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const loop = !still && shown && shown === worldClip ? previewUrl(shown) : undefined;
+  const loop = !reducedMotion() && shown?.preview ? previewUrl(shown) : undefined;
   const phase = current && data?.config ? phaseOf(current, now, data.config.challengeSecs) : undefined;
   const place = live ? locationLabel(live.city, live.country)
     : shown ? (shown.city === 'Undisclosed' ? clipTitle(shown, t) : locationLabel(shown.city, shown.country)) : t('landing.noRound');
   const pools = current ? { under: current.poolUnder, range: current.poolRange, over: current.poolOver } : undefined;
   const total = pools ? pools.under + pools.range + pools.over : 0n;
+  const ratio = !live && shown?.width && shown.height ? `${shown.width} / ${shown.height}` : '16 / 9';
   return (
     <Link to="/live" className="stage" aria-label={`${t('landing.ctaLive')}: ${place}`}>
-      <div className="stage-media">
+      <div className="stage-media" style={{ aspectRatio: ratio }}>
         {live ? <LivePlayer camera={live} bare /> : <>
           {loop ? <video key={loop} src={loop} autoPlay loop muted playsInline aria-hidden="true" tabIndex={-1} />
             : shown && <video src={`${clipUrl(shown)}#t=0.1`} preload="metadata" muted playsInline aria-hidden="true" tabIndex={-1} />}
-          <svg className="stage-line" viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true">
-            <line x1="0" y1="34" x2="100" y2="34" />
-          </svg>
+          {shown && <CountLine clip={shown} />}
         </>}
         <div className="stage-top">
           <span className="chip live"><i />{phase ? t(`phase.${phase.label}` as MessageKey) : t('live.live')}
@@ -119,12 +152,82 @@ function LiveStage() {
   );
 }
 
+/** Night traffic behind the hero: headlights drift right, tail lights left. Decorative; off with reduced motion. */
+function Trails() {
+  return (
+    <div className="trails" aria-hidden="true">
+      {Array.from({ length: 9 }, (_, i) => <i key={i} />)}
+    </div>
+  );
+}
+
+/** Counts up to a number once it is known, and eases to new values after that. */
+function useCountUp(target: number | undefined, ms = 1400) {
+  const [value, setValue] = useState(0);
+  const shown = useRef(0);
+  useEffect(() => {
+    if (target === undefined) return;
+    if (reducedMotion()) { shown.current = target; setValue(target); return; }
+    const from = shown.current;
+    const start = performance.now();
+    let frame = 0;
+    const tick = (time: number) => {
+      const p = Math.min(1, (time - start) / ms);
+      const next = Math.round(from + (target - from) * (1 - (1 - p) ** 3));
+      shown.current = next;
+      setValue(next);
+      if (p < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [target, ms]);
+  return value;
+}
+
+function Fact({ label, value, to, suffix = '' }: { label: string; value: number | undefined; to?: string; suffix?: string }) {
+  const n = useCountUp(value);
+  const text = value === undefined ? '–' : `${n.toLocaleString()}${suffix}`;
+  return <div><dt>{label}</dt><dd>{to ? <Link to={to}>{text}</Link> : text}</dd></div>;
+}
+
+/** Latest settled rounds from the open market history, scrolling past like a stock ticker. */
+function ResultsTicker({ rounds, places }: { rounds: MarketRound[] | undefined; places: Map<string, string> }) {
+  const t = useT();
+  const { lang } = usePrefs();
+  const latest = (rounds ?? []).filter((r) => r.count !== null).slice(-18).reverse();
+  if (latest.length < 4) return null;
+  const items = latest.map((r) => {
+    const pool = r.pools.reduce((a, b) => a + b, 0) / 1e9;
+    return (
+      <>
+        <b className="tk-place">{places.get(r.cam) ?? r.cam}</b>
+        <span className="tk-count">{r.count}</span>
+        <span className="tk-unit">{t('landing.tickerVehicles')}</span>
+        <span className="tk-range">{r.lo}–{r.hi}</span>
+        <span className={`tk-win ${r.win ?? 'void'}`}>{r.win ? t('landing.tickerWon', { side: t(WIN_LABEL[r.win]) }) : t('landing.tickerVoid')}</span>
+        {pool > 0 && <span className="tk-pool">{pool.toLocaleString(lang, { maximumFractionDigits: 2 })} SOL</span>}
+      </>
+    );
+  });
+  return (
+    <section className="ticker" aria-label={t('landing.ticker')}>
+      <Link to="/stats" className="ticker-label"><i className="live-dot" aria-hidden="true" />{t('landing.ticker')}</Link>
+      <div className="ticker-window">
+        <ul className="ticker-track">
+          {items.map((item, i) => <li key={latest[i].id}>{item}</li>)}
+          {items.map((item, i) => <li key={`again-${latest[i].id}`} aria-hidden="true">{item}</li>)}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
 /** Fades sections in as they scroll into view (skipped when the user prefers reduced motion). */
 function useReveal() {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const items = root.current?.querySelectorAll('.reveal') ?? [];
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { items.forEach((el) => el.classList.add('in')); return; }
+    if (reducedMotion()) { items.forEach((el) => el.classList.add('in')); return; }
     const observer = new IntersectionObserver((entries) => entries.forEach((entry) => {
       if (entry.isIntersecting) { entry.target.classList.add('in'); observer.unobserve(entry.target); }
     }), { threshold: 0.12 });
@@ -139,47 +242,63 @@ export function Landing() {
   const revealRoot = useReveal();
   const { rows } = useCameraDirectory();
   const catalog = useClipCatalog();
+  const world = useWorldClips();
+  const history = useSWR(historyUrl, fetchHistory, { refreshInterval: 60_000 });
   // Live cameras in rotation, and how many countries they span.
   const cameras = trafficStreams.length || rows.length || catalog.data?.length || 0;
   const countries = new Set(trafficStreams.map((s) => s.country)).size || new Set((catalog.data ?? []).map((c) => c.country).filter((c) => c && c !== 'XX')).size;
+  const places = new Map<string, string>([
+    ...(catalog.data ?? []).map((c) => [c.name, c.city] as const),
+    ...trafficStreams.map((s) => [s.name, s.city] as const),
+    ...(world.data ?? []).map((c) => [c.name, c.city] as const),
+  ]);
+  const settled = history.data?.rounds.filter((r) => r.count !== null).length;
   const steps = [1, 2, 3, 4] as const;
   const ways = [[1, '/live'], [2, '/blink'], [3, '/stats'], [4, '/agents']] as const;
   const players = usePlayers();
   return (
     <div className="landing" ref={revealRoot}>
       <section className="hero">
-        <div className="hero-head">
+        <Trails />
+        <div className="hero-copy">
+          <p className="hero-status"><i className="live-dot" aria-hidden="true" />{t('landing.eyebrow')}</p>
           <h1>{t('landing.title')}</h1>
-          <div className="hero-side">
-            <p className="lead">{t('landing.lead')}</p>
-            <div className="hero-cta">
-              <Link className="btn primary-btn" to="/live">{t('landing.ctaLive')}</Link>
-              <Link className="btn ghost-btn" to="/how">{t('landing.ctaHow')}</Link>
-            </div>
+          <p className="lead">{t('landing.lead')}</p>
+          <div className="hero-cta">
+            <Link className="btn primary-btn" to="/live">{t('landing.ctaLive')}</Link>
+            <Link className="btn ghost-btn" to="/how">{t('landing.ctaHow')}</Link>
           </div>
+          <FaucetCard />
         </div>
-        <LiveStage />
+        <div className="hero-visual">
+          <LiveStage />
+        </div>
         <dl className="hero-facts">
-          <div><dt>{t('landing.stat.cameras')}</dt><dd>{cameras}</dd></div>
-          <div><dt>{t('landing.stat.countries')}</dt><dd>{countries}</dd></div>
+          <Fact label={t('landing.stat.rounds')} value={settled} to="/stats" />
+          <Fact label={t('landing.stat.cameras')} value={cameras || undefined} to="/cameras" />
+          <Fact label={t('landing.stat.countries')} value={countries || undefined} />
+          {players?.wallets ? <Fact label={t('landing.stat.players')} value={players.wallets} to="/leaderboard" /> : null}
           <div><dt>{t('landing.stat.round')}</dt><dd>{t('landing.stat.roundValue')}</dd></div>
-          <div><dt>{t('landing.stat.fee')}</dt><dd>2%</dd></div>
-          {players?.wallets ? (
-            <div><dt>{t('landing.stat.players')}</dt><dd><Link to="/stats">{players.wallets}</Link></dd></div>
-          ) : null}
+          <Fact label={t('landing.stat.fee')} value={2} suffix="%" />
         </dl>
       </section>
 
+      <ResultsTicker rounds={history.data?.rounds} places={places} />
+
       <section className="band reveal">
         <h2 className="section-title">{t('landing.steps.title')}</h2>
-        <ol className="track">
-          {steps.map((n) => (
-            <li key={n}>
-              <h3>{t(`landing.step${n}.title`)}</h3>
-              <p>{t(`landing.step${n}.text`)}</p>
-            </li>
-          ))}
-        </ol>
+        <div className="track">
+          <div className="track-rail" aria-hidden="true"><i className="track-fill" /><i className="track-car" /></div>
+          <ol className="track-steps">
+            {steps.map((n) => (
+              <li key={n}>
+                <span className={`track-node n${n}`} aria-hidden="true" />
+                <h3>{t(`landing.step${n}.title`)}</h3>
+                <p>{t(`landing.step${n}.text`)}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
 
       <section className="band reveal">

@@ -4,7 +4,7 @@ import { HashRouter, Link, NavLink, Route, Routes, useLocation } from 'react-rou
 import { ClientProvider } from '@solana/react';
 import '@fontsource-variable/inter';
 import { Agents } from './Agents';
-import { FaucetNotice } from './Faucet';
+import { FaucetButton } from './Faucet';
 import { BlinkLink } from './BlinkLink';
 import { Bets } from './Bets';
 import { Cameras } from './Cameras';
@@ -49,7 +49,7 @@ function How() {
 }
 
 type NavItem = [string, MessageKey, MessageKey, string];
-/** The four pages most visitors want; the rest sit under More. */
+/** The four pages most visitors want, and the ones the phone bar shows; the rest sit inline on wide screens and under More otherwise. */
 const nav: NavItem[] = [
   ['/live', 'nav.live', 'nav.short.live', 'M3 12h4l3-8 4 16 3-8h4'],
   ['/stats', 'nav.data', 'nav.data', 'M4 4v16h16M8 15l4-4 3 2 5-6'],
@@ -57,8 +57,8 @@ const nav: NavItem[] = [
   ['/how', 'nav.how', 'nav.short.how', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5v.5'],
 ];
 const more: NavItem[] = [
-  ['/bets', 'nav.bets', 'nav.short.bets', 'M4 5h16v14H4zM4 10h16M9 15h6'],
   ['/cameras', 'nav.cameras', 'nav.short.cameras', 'M3 7h13v10H3zM16 10l5-3v10l-5-3'],
+  ['/bets', 'nav.bets', 'nav.short.bets', 'M4 5h16v14H4zM4 10h16M9 15h6'],
   ['/leaderboard', 'nav.leaderboard', 'nav.short.leaderboard', 'M7 21h10M12 17v4M6 4h12v5a6 6 0 0 1-12 0zM6 6H3a3 3 0 0 0 3 4M18 6h3a3 3 0 0 1-3 4'],
   ['/blink', 'nav.blink', 'nav.blink', 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'],
   ['/host', 'nav.host', 'nav.short.host', 'M12 3v18M3 12h18'],
@@ -67,6 +67,19 @@ const more: NavItem[] = [
 const NavIcon = ({ d }: { d: string }) => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d={d} /></svg>
 );
+
+/** One header link. Live is the main event, so it sits in the middle as a pill with a pulsing dot; extras only show inline on wide screens. */
+function NavItemLink({ item: [to, long, short, icon], extra }: { item: NavItem; extra?: boolean }) {
+  const t = useT();
+  const live = to === '/live';
+  return (
+    <NavLink to={to} className={({ isActive }) => [live ? 'nav-live' : '', extra ? 'nav-extra' : '', isActive ? 'active' : ''].filter(Boolean).join(' ')}>
+      {live && <i className="live-dot" aria-hidden="true" />}
+      <NavIcon d={icon} />
+      <span className="nav-long">{t(long)}</span><span className="nav-short">{t(short)}</span>
+    </NavLink>
+  );
+}
 
 function NavMore() {
   const t = useT();
@@ -115,24 +128,30 @@ function Shell() {
             <Wordmark size={30} />
           </Link>
           <nav className="site-nav" aria-label={t('nav.label')}>
-            {nav.map(([to, long, short, icon]) => (
-              <NavLink key={to} to={to}>
-                <NavIcon d={icon} />
-                <span className="nav-long">{t(long)}</span><span className="nav-short">{t(short)}</span>
-              </NavLink>
-            ))}
-            <NavMore />
+            <div className="nav-side nav-before">
+              <NavItemLink item={more[0]} extra />
+              <NavItemLink item={more[1]} extra />
+              <NavItemLink item={nav[1]} />
+              <NavItemLink item={nav[2]} />
+            </div>
+            <NavItemLink item={nav[0]} />
+            <div className="nav-side nav-after">
+              <NavItemLink item={more[2]} extra />
+              <NavItemLink item={more[3]} extra />
+              <NavItemLink item={more[4]} extra />
+              <NavItemLink item={nav[3]} />
+              <NavMore />
+            </div>
           </nav>
           <div className="header-tools">
-            <span className="demo">{t('demo.badge')}</span>
             <PrefControls />
+            <FaucetButton />
             <Wallet />
           </div>
         </div>
       </header>
       <main>
         {preview && <div className="preview">{t('preview.banner')}</div>}
-        <FaucetNotice />
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/live" element={<LiveGame />} />

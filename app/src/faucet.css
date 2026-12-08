@@ -1,10 +1,26 @@
-.faucet-notice {
-  width: min(1200px, calc(100% - 32px)); margin: 12px auto 0; padding: 12px 16px;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 12px; background: var(--surface);
+/* Daily test SOL: a drop next to the wallet, and a compact card on the landing page. */
+.faucet-pop { position: relative; display: flex; }
+.faucet-btn { position: relative; color: var(--accent-text); }
+.faucet-btn.ready::after { content: ''; position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border: 2px solid var(--surface); border-radius: 50%; background: var(--accent-bright); }
+.faucet-btn.ready.low { animation: faucet-glow 1.8s ease-in-out infinite; }
+@keyframes faucet-glow {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent); }
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 28%, transparent); }
 }
-.faucet-notice > p:first-child { flex: 1 1 280px; margin: 0; }
-.faucet-notice > p[role=status] { flex-basis: 100%; margin: 0; }
-.faucet-notice > p[role=status]:empty { display: none; }
-.faucet-notice.quiet { padding-block: 8px; border-color: var(--border); }
-.faucet-notice.quiet > p:first-child strong { font-weight: 650; }
+.faucet-menu { position: absolute; z-index: 30; top: calc(100% + 10px); right: 0; display: grid; gap: 10px; width: min(300px, calc(100vw - 24px)); padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); animation: faucet-in .18s ease-out; }
+.faucet-menu .faucet-get { width: 100%; min-height: 40px; }
+@keyframes faucet-in { from { opacity: 0; transform: translateY(-4px); } }
+.faucet-msg { margin: 0; color: var(--ink-2); font-size: .8125rem; overflow-wrap: anywhere; }
+.faucet-msg.error { color: var(--under); }
+.faucet-get:disabled { background: var(--surface-2); color: var(--muted); box-shadow: none; transform: none; filter: none; }
+
+.faucet-card { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; width: fit-content; max-width: 100%; padding: 10px 10px 10px 12px; border: 1px solid var(--border); border-radius: 16px; background: color-mix(in srgb, var(--surface) 80%, transparent); }
+.faucet-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-text); }
+.faucet-card:not(.taken) .faucet-icon svg { animation: faucet-drip 2.4s ease-in-out infinite; }
+@keyframes faucet-drip { 0%, 60%, 100% { transform: translateY(0); } 75% { transform: translateY(2px) scaleY(.94); } }
+.faucet-copy { display: grid; gap: 1px; min-width: 0; max-width: 340px; }
+.faucet-copy strong { font-size: .9375rem; }
+.faucet-card .faucet-get { min-height: 38px; padding-inline: 16px; font-size: .875rem; }
+.faucet-card .faucet-msg { flex-basis: 100%; }
+@media (max-width: 560px) { .faucet-btn.ready::after { top: 2px; right: 2px; } }
+@media (prefers-reduced-motion: reduce) { .faucet-btn.ready.low, .faucet-card .faucet-icon svg, .faucet-menu { animation: none !important; } }
