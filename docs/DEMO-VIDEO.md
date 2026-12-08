@@ -21,7 +21,7 @@ Hedef: 2,5–3 dakika, tek çekim ya da birkaç kısa parça. Ekran kaydı + sen
 İpuçları:
 - Bahis süresi 45 saniye. 2. adımı tur yeni açıldığında başlat, yoksa beklemen gerekir.
 - Kendi cüzdanınla Blink'ten (4. adım) gerçek bir bahis yap. Bu, cüzdanla imzanın tarayıcıda ilk kez denenmesi olur.
-- Cüzdanda devnet SOL yoksa canlı sayfadaki "Get 0.2 test SOL" butonunu göster: jüri de böyle başlayacak.
+- Başlığın altındaki "Get 0.2 test SOL" butonunu göster (her cüzdan günde bir kez alabilir): jüri de böyle başlayacak.
 - Kazanırsan kazanç kartını (win card) paylaş butonuyla göster; sonra `/#/leaderboard`'da cüzdanının yerini.
 - Bir şey ters giderse kesip o parçayı yeniden çek. Tek çekim şart değil.
 - Video "DEMO, devnet, test SOL" uyarısını bir kez göstersin (sitede zaten yazıyor).

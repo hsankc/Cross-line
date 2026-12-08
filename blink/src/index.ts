@@ -4,7 +4,8 @@
 //   GET  /api/actions/bet         Blink card for the round that is open now, with live odds
 //   POST /api/actions/bet?side=&amount=   unsigned place_bet transaction for the wallet in the body
 //   GET  /api/markets             the current round and its odds as JSON (for agents and bots)
-//   POST /api/faucet              sends 0.2 test SOL to the wallet in the body (rate limited)
+//   POST /api/faucet              sends 0.2 test SOL to the wallet in the body, once a day per wallet
+//   GET  /api/faucet?account=     when that wallet can take test SOL again
 //
 // The transaction is built with the same generated client and the same odds math as the web
 // app. It carries `min_payout`, so the program rejects the bet (nothing is charged) if other bets
@@ -200,24 +201,27 @@ async function buildBet(env: Env, account: Address, side: OddsSide, amount: bigi
 }
 
 const FAUCET_LAMPORTS = 200_000_000n;
-/** Wallets holding this much already can play; they get nothing. */
-const FAUCET_ENOUGH = 500_000_000n;
-const FAUCET_WINDOW_MS = 12 * 3600_000;
+/** Every wallet can take test SOL once a day, whatever it holds. Kept in memory: a restart resets it. */
+const FAUCET_WINDOW_MS = 24 * 3600_000;
 const FAUCET_PER_IP = 10;
 const dripsByAccount = new Map<string, number>();
 const dripsByIp = new Map<string, number[]>();
 
-/** Test SOL so a new wallet can play right away. Devnet only; limits are per wallet and per network. */
-async function faucet(env: Env, account: Address, ip: string): Promise<{ status: number; message: string; signature?: string }> {
+/** When `account` can take test SOL again (ms since epoch), or undefined if it can now. */
+function faucetNextAt(account: string, now = Date.now()) {
+  const last = dripsByAccount.get(account);
+  return last && now - last < FAUCET_WINDOW_MS ? last + FAUCET_WINDOW_MS : undefined;
+}
+
+/** Test SOL so anyone can play right away. Devnet only; limits are per wallet and per network. */
+async function faucet(env: Env, account: Address, ip: string): Promise<{ status: number; message: string; signature?: string; nextAt?: number }> {
   if (!env.FAUCET_KEY) return { status: 503, message: 'The test SOL faucet is not set up.' };
   const now = Date.now();
-  const last = dripsByAccount.get(account);
-  if (last && now - last < FAUCET_WINDOW_MS) return { status: 429, message: 'This wallet already got test SOL in the last 12 hours.' };
+  const nextAt = faucetNextAt(account, now);
+  if (nextAt) return { status: 429, message: 'This wallet already took its test SOL today.', nextAt };
   const recent = (dripsByIp.get(ip) ?? []).filter(t => now - t < FAUCET_WINDOW_MS);
-  if (recent.length >= FAUCET_PER_IP) return { status: 429, message: 'Too many requests from this network. Try again in a few hours.' };
+  if (recent.length >= FAUCET_PER_IP) return { status: 429, message: 'Too many requests from this network today. Try again tomorrow.' };
   const rpc = createSolanaRpc(env.RPC_URL || 'https://api.devnet.solana.com');
-  const { value: balance } = await rpc.getBalance(account, confirmed).send();
-  if (balance >= FAUCET_ENOUGH) return { status: 400, message: 'This wallet already has enough test SOL to play.' };
   const signer = await createKeyPairSignerFromBytes(new Uint8Array(JSON.parse(env.FAUCET_KEY) as number[]));
   const { value: own } = await rpc.getBalance(signer.address, confirmed).send();
   if (own < FAUCET_LAMPORTS + 1_000_000n) return { status: 503, message: 'The faucet is empty right now. Try again later.' };
@@ -237,7 +241,7 @@ async function faucet(env: Env, account: Address, ip: string): Promise<{ status:
     const signed = await signTransactionMessageWithSigners(message);
     const signature = await rpc.sendTransaction(getBase64EncodedWireTransaction(signed),
       { encoding: 'base64', preflightCommitment: 'confirmed' }).send();
-    return { status: 200, message: `Sent ${sol(FAUCET_LAMPORTS)} test SOL to your wallet.`, signature };
+    return { status: 200, message: `Sent ${sol(FAUCET_LAMPORTS)} test SOL to your wallet.`, signature, nextAt: now + FAUCET_WINDOW_MS };
   } catch (error) {
     dripsByAccount.delete(account);
     dripsByIp.set(ip, recent);
@@ -278,6 +282,11 @@ export default {
       }
       if (url.pathname === '/api/markets' && request.method === 'GET') {
         return json(await marketsJson(env), 200, { 'Cache-Control': 'no-store' });
+      }
+      if (url.pathname === '/api/faucet' && request.method === 'GET') {
+        const account = url.searchParams.get('account');
+        if (!account || !isAddress(account)) return json({ message: 'Missing or invalid wallet address.' }, 400);
+        return json({ amount: sol(FAUCET_LAMPORTS), nextAt: faucetNextAt(account) ?? null }, 200, { 'Cache-Control': 'no-store' });
       }
       if (url.pathname === '/api/faucet' && request.method === 'POST') {
         const body = await request.json().catch(() => ({})) as { account?: string };

@@ -61,7 +61,7 @@ Crossline was first built at the **Dev3pack Solana hackathon (27–29 November 2
 | **B. Live odds and price protection.** Each side shows its implied probability and payout multiplier. Your quote uses the same integer math as the program, and the program rejects the bet if the pool moved against you. | Multiplier estimate in the UI, not enforced. |
 | **C. Open market data.** Every resolved market is published as `market/history.json`. The 1,087 Dev3pack rounds were read back from devnet into the same format. A `/stats` page shows calibration (market probability vs. what happened), outcome mix, per-camera counts and what the data taught us. A JSON API serves the live market. | Per-round evidence files and proof pages. |
 | **D. Agents with on-chain budgets.** An owner funds an `Allowance` for an agent key, with a per-bet cap and an expiry, from the CLI or the `/agents` page. The agent trades with a value model built on the open data and backtested on the archive. Winnings always go to the owner. | No agents. |
-| **Play in 30 seconds.** A wallet with no devnet SOL gets a "Get 0.2 test SOL" button: the worker sends it from a separate faucet wallet, limited per wallet and per network. **Win card:** a winning bet can be shared as an image with the payout, multiplier and round. **Install on the phone:** the site has a web app manifest, so it can be added to the home screen and opens full screen. | A share link for the round proof. |
+| **Play in 30 seconds.** Every connected wallet sees a "Get 0.2 test SOL" button under the header and can use it once a day, even if it already holds SOL: the worker sends it from a separate faucet wallet, limited per wallet and per network. **Win card:** a winning bet can be shared as an image with the payout, multiplier and round. **Install on the phone:** the site has a web app manifest, so it can be added to the home screen and opens full screen. | A share link for the round proof. |
 | **Real player count.** Each round in `market/history.json` lists the wallets that bet on it. The home page and `/stats` count the outside wallets and their bets. Our own wallets (demo bots, the example agent, the oracle, the faucet) are listed in [`app/public/data/demo-wallets.json`](app/public/data/demo-wallets.json) and left out. | No player count. |
 | **A new home page** that opens on the live round, a shorter menu, and a bet feed that tags our demo bots and the example agent. | Landing page with cards. |
 | Oracle moved to batch payouts and round closing; history publishing; the replay show also updates the leaderboard. | Oracle, YOLOX vehicle counting, live cameras, evidence archive, browser recount. |
@@ -72,7 +72,7 @@ The program, the odds math, the Blink worker, the agent, the market history and 
 
 1. In Phantom, Backpack or Solflare, switch the network to **Devnet**.
 2. Open [hsankc.github.io/Cross-line/#/live](https://hsankc.github.io/Cross-line/#/live) and connect the wallet.
-3. If the wallet is empty, press **Get 0.2 test SOL** under the header.
+3. Press **Get 0.2 test SOL** under the header (once a day per wallet).
 4. Pick Under, Range or Over before betting closes. About a minute later the count is on-chain and a winning bet is paid to the wallet.
 
 Test SOL has no value. Rounds run while the operator's machine is online; when it is not, the site shows replays.

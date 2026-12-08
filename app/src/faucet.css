@@ -6,3 +6,5 @@
 .faucet-notice > p:first-child { flex: 1 1 280px; margin: 0; }
 .faucet-notice > p[role=status] { flex-basis: 100%; margin: 0; }
 .faucet-notice > p[role=status]:empty { display: none; }
+.faucet-notice.quiet { padding-block: 8px; border-color: var(--border); }
+.faucet-notice.quiet > p:first-child strong { font-weight: 650; }
