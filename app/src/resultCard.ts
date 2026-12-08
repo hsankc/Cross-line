@@ -44,12 +44,18 @@ function drawPhoto(ctx: CanvasRenderingContext2D, video: HTMLVideoElement | null
   const rect = { w: video.videoWidth * scale, h: video.videoHeight * scale, x: 0, y: 0 };
   rect.x = (SIZE - rect.w) / 2;
   rect.y = (PHOTO - rect.h) / 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, SIZE, PHOTO); // cover-fit overflows the photo band; keep it inside
+  ctx.clip();
   try {
     ctx.drawImage(video, rect.x, rect.y, rect.w, rect.h);
     ctx.getImageData(0, 0, 1, 1); // throws if the picture came from another origin without CORS
     return rect;
   } catch {
     return undefined;
+  } finally {
+    ctx.restore();
   }
 }
 
