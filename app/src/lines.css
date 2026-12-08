@@ -1,0 +1,26 @@
+/* Lines page (local dev server only): lay counting lines by hand. */
+.lines { display: grid; gap: 18px; }
+.lines-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; }
+.lines-head h1 { margin: 0 0 4px; }
+.lines-head p { margin: 0; max-width: 62ch; }
+.lines-grid { display: grid; grid-template-columns: 280px 1fr; gap: 18px; align-items: start; }
+.lines-list { display: grid; gap: 6px; max-height: calc(100vh - 220px); overflow: auto; padding-right: 4px; }
+.lines-cam { display: grid; grid-template-columns: 72px 1fr auto; align-items: center; gap: 10px; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.lines-cam:hover { border-color: var(--ink-2); }
+.lines-cam.on { border-color: var(--accent-bright); box-shadow: 0 0 0 1px var(--accent-bright); }
+.lines-cam img { width: 72px; height: 44px; border-radius: 8px; object-fit: cover; background: #111; }
+.lines-cam span { display: grid; min-width: 0; }
+.lines-cam b { overflow: hidden; font-size: .8125rem; text-overflow: ellipsis; white-space: nowrap; }
+.lines-cam small { color: var(--muted); font-size: .75rem; }
+.lines-cam i { color: #34c77b; font-style: normal; font-weight: 900; }
+.lines-main { display: grid; gap: 12px; min-width: 0; }
+.lines-stage { position: relative; width: 100%; max-height: calc(100vh - 260px); overflow: hidden; border-radius: 14px; background: #000; cursor: crosshair; touch-action: none; user-select: none; }
+.lines-stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.lines-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lines-current { stroke: #f0c95a; stroke-width: 5; stroke-dasharray: 14 10; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.lines-fresh { stroke: #3fb6ff; stroke-width: 6; stroke-linecap: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 4px rgba(0, 0, 0, .8)); }
+.lines-dot { fill: #3fb6ff; stroke: #fff; stroke-width: 3; vector-effect: non-scaling-stroke; }
+.lines-state { position: absolute; left: 12px; bottom: 10px; padding: 4px 10px; border-radius: 999px; background: rgba(0, 0, 0, .6); color: #f4efe3; font-size: .75rem; }
+.lines-bar { display: grid; gap: 6px; }
+.lines-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 900px) { .lines-grid { grid-template-columns: 1fr; } .lines-list { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); max-height: 260px; } }

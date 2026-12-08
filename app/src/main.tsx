@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HashRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { ClientProvider } from '@solana/react';
@@ -24,6 +24,9 @@ import { walletClient } from './wallet-client';
 import { Wallet } from './Wallet';
 import { HowTech } from './HowTech';
 import './styles.css';
+
+// The Lines page (laying counting lines by hand) exists only on the local dev server.
+const Lines = import.meta.env.DEV ? lazy(() => import('./Lines').then((m) => ({ default: m.Lines }))) : () => null;
 
 const steps = [1, 2, 3, 4, 5] as const;
 
@@ -159,6 +162,7 @@ function Shell() {
           <Route path="/rounds" element={<Rounds />} />
           <Route path="/rounds/:id" element={<Proof />} />
           <Route path="/how" element={<How />} />
+          {import.meta.env.DEV && <Route path="/lines" element={<Suspense fallback={null}><Lines /></Suspense>} />}
           <Route path="*" element={<section className="panel empty"><h1>404</h1><Link to="/">{t('nav.home')}</Link></section>} />
         </Routes>
       </main>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { liveWindowStart, trafficStreams, type LiveCount, type TrafficStream } from '../../client/src/live-video';
 import { locationLabel } from './geo';
+import { cameraPoster } from './media';
 import { useT } from './prefs';
 
 const cameraIds = new Set(trafficStreams.map(camera => camera.id));
@@ -157,7 +158,7 @@ export function LivePlayer({ camera, counter, bare = false }: { camera: TrafficS
   return (
     <>
       <div className="replay live-video-stage">
-        <video ref={videoRef} autoPlay muted playsInline aria-label={camera.title}
+        <video ref={videoRef} autoPlay muted playsInline aria-label={camera.title} poster={cameraPoster(camera.id)}
           onPlaying={() => setState('playing')} onWaiting={() => setState(previous => previous === 'playing' ? 'buffering' : previous)}
           onError={() => setState('error')} />
         <canvas ref={canvasRef} aria-hidden="true" />

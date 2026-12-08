@@ -34,6 +34,8 @@ import { decodeView, loadViews, thumbnail, VIEW_MIN, viewSimilarity } from './vi
 const BET_SECS = numArg('bet-secs', 45);
 const COUNT_SECS = numArg('count-secs', 30);
 const RANGE_WIDTH = numArg('range-width', 1);
+// Pause between a result and the next round, so the site can show the result before new bets open.
+const BREAK_SECS = numArg('break', 8);
 const MAX_ROUNDS = numArg('rounds', 0); // 0 = run forever
 const PORT = numArg('port', 8787);
 const SETTLE_GRACE = 600;
@@ -549,6 +551,7 @@ async function runShow(streams: TrafficStream[]) {
             .then(files => files.length ? publishFiles(files, { message: `live round ${round.id}: void (DEMO)` }) : undefined)
             .catch(error => log(`history push failed: ${(error as Error).message.slice(0, 80)}`));
         }
+        await sleep(BREAK_SECS * 1000);
         continue;
       }
       const { evidence, bytes } = evidenceFor(capture, start, commitment);
@@ -578,6 +581,7 @@ async function runShow(streams: TrafficStream[]) {
           .catch(error => log(`archive push failed: ${(error as Error).message.slice(0, 80)}`));
       }
       void collectDue().catch(error => log(`fees: ${(error as Error).message.slice(0, 80)}`));
+      await sleep(BREAK_SECS * 1000);
     } catch (error) {
       log(`round failed: ${(error as Error).message}`);
       capture?.stop();

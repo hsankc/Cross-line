@@ -25,7 +25,8 @@ import { walletClient } from './wallet-client';
 import { InlineError, useTransaction } from './Wallet';
 import { Winnings } from './Bets';
 import { usePrefs, useT } from './prefs';
-import { drawWinCard } from './winCard';
+import { drawResultCard } from './resultCard';
+import { ReportDialog, type ReportContext } from './Report';
 
 const SIDE_OF: Record<Outcome, Side> = { under: Side.Under, range: Side.Range, over: Side.Over };
 const OUTCOME_OF: Record<number, Outcome> = { [Side.Under]: 'under', [Side.Range]: 'range', [Side.Over]: 'over' };
@@ -116,12 +117,14 @@ function phaseOf(round: Round, now: number): Pick<GameRound, 'phase' | 'endsAt' 
   return { phase: 'result' };
 }
 
-/** Result of the round that just ended, with the wallet's own win or loss. */
-function RoundToast({ round, mine, cameraTitle, city }: {
+/** Result of the round that just ended, with the wallet's own win or loss, a share card and a problem report. */
+function RoundToast({ round, mine, cameraTitle, city, line, onReport }: {
   round: Round;
   mine?: Bet | null;
   cameraTitle?: string;
   city?: string;
+  line?: [number, number, number, number];
+  onReport: () => void;
 }) {
   const { lang } = usePrefs();
   const g = gameText[lang];
@@ -129,30 +132,26 @@ function RoundToast({ round, mine, cameraTitle, city }: {
   const voided = round.status === RoundStatus.Void;
   const outcome = round.winningSide.__option === 'Some' ? OUTCOME_OF[round.winningSide.value] : undefined;
   const payout = mine ? expectedPayout(round, mine.side, mine.amount) ?? 0n : 0n;
-  const [copied, setCopied] = useState(false);
+  const mineSide = mine ? OUTCOME_OF[mine.side] : undefined;
+  const tone = voided ? 'void' : mine ? (payout > 0n ? 'win' : 'lose') : 'watch';
+  const multiplier = mine && payout > 0n && mine.amount > 0n
+    ? `${(Number((payout * 100n) / mine.amount) / 100).toFixed(2)}×` : undefined;
   const [cardBusy, setCardBusy] = useState(false);
   const [cardFailed, setCardFailed] = useState(false);
+  const place = [cameraTitle, city && !cameraTitle?.includes(city) ? city : undefined].filter(Boolean).join(' · ');
+  const rule = { under: `≤ ${round.rangeLo - 1}`, range: `${round.rangeLo}–${round.rangeHi}`, over: `≥ ${round.rangeHi + 1}` };
 
-  function shareContent() {
-    const text = mine && payout > 0n && outcome
-      ? fill(g.shareWon, { id, outcome: g[outcome], sol: formatSol(payout) })
-      : fill(g.shareBet, { id, count: String(round.count), outcome: outcome ? g[outcome] : '' });
+  function shareText() {
+    if (mine && payout > 0n && outcome) return fill(g.shareWon, { id, outcome: g[outcome], sol: formatSol(payout) });
+    if (mineSide && outcome) return fill(g.shareLost, { id, count: String(round.count), mine: g[mineSide], outcome: g[outcome] });
+    return fill(g.shareBet, { id, count: String(round.count), outcome: outcome ? g[outcome] : '' });
+  }
+
+  /** A 1080x1080 card with the camera picture: shared as a file where possible, else downloaded and posted to X. */
+  async function shareCard() {
+    if (!outcome || cardBusy) return;
+    const text = shareText();
     const url = `${location.origin}${location.pathname}#/rounds/${id}`;
-    return { text, url };
-  }
-
-  async function share() {
-    const { text, url } = shareContent();
-    try {
-      if (navigator.share) { await navigator.share({ title: 'Crossline', text, url }); return; }
-      await navigator.clipboard.writeText(`${text} ${url}`);
-      setCopied(true);
-    } catch { /* share sheet dismissed */ }
-  }
-
-  async function shareWinCard() {
-    if (!mine || !outcome || voided || payout <= 0n || cardBusy) return;
-    const { text, url } = shareContent();
     const filename = `crossline-round-${id}.png`;
     const supportsFileShare = (file: File) => typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] });
     let postTab: Window | null = null;
@@ -164,12 +163,11 @@ function RoundToast({ round, mine, cameraTitle, city }: {
         postTab = window.open('about:blank', '_blank');
         if (postTab) postTab.opener = null;
       }
-
-      const stake = mine.amount;
-      const blob = await drawWinCard({
+      const blob = await drawResultCard({
         roundId: id, cameraTitle, city, count: round.count, rangeLo: round.rangeLo, rangeHi: round.rangeHi,
-        winningSide: outcome, stakeSol: formatSol(stake, 9), payoutSol: formatSol(payout, 9),
-        multiplierHundredths: stake > 0n ? (payout * 200n + stake) / (stake * 2n) : 0n, lang,
+        winner: outcome, voided, lang, line,
+        mine: mineSide ? { side: mineSide, payoutSol: payout > 0n ? formatSol(payout) : undefined, multiplier } : undefined,
+        snapshot: document.querySelector<HTMLVideoElement>('.gs-stage video'),
       });
       const file = new File([blob], filename, { type: 'image/png' });
       if (supportsFileShare(file)) {
@@ -180,7 +178,6 @@ function RoundToast({ round, mine, cameraTitle, city }: {
           if (error instanceof DOMException && error.name === 'AbortError') return;
         }
       }
-
       const objectUrl = URL.createObjectURL(file);
       const download = document.createElement('a');
       download.href = objectUrl;
@@ -189,7 +186,6 @@ function RoundToast({ round, mine, cameraTitle, city }: {
       download.click();
       download.remove();
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000);
-
       const intent = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
       if (postTab && !postTab.closed) {
         postTab.location.replace(intent);
@@ -206,23 +202,42 @@ function RoundToast({ round, mine, cameraTitle, city }: {
   }
 
   return (
-    <div className={`gs-result gs-toast${outcome ? ` gs-${outcome}` : ''}`} role="status">
-      <span>{fill(g.roundOf, { id })}</span>
-      {voided ? <em>{g.voided}</em> : <><strong>{round.count}</strong><span>{g.vehicles}</span>
-        {outcome && <em>{fill(g.won, { outcome: g[outcome] })}</em>}</>}
-      {mine && (voided ? <b className="gs-mine">{fill(g.refunded, { sol: formatSol(mine.amount) })}</b>
-        : payout > 0n ? <b className="gs-mine win">{fill(g.youWon, { sol: formatSol(payout) })}</b>
-          : <b className="gs-mine lose">{fill(g.youLost, { sol: formatSol(mine.amount) })}</b>)}
-      <span className="gs-toast-actions">
-        <a className="gs-toast-link" href={`#/rounds/${id}`}>{g.proof}</a>
-        {!voided && outcome && <button type="button" className="gs-toast-link" onClick={() => void share()}>{copied ? g.copied : g.share}</button>}
-        {!voided && outcome && payout > 0n && (
-          <button type="button" className="gs-toast-link" onClick={() => void shareWinCard()} disabled={cardBusy}>
-            {cardBusy ? g.winCardBusy : g.winCard}
-          </button>
+    <div className={`gs-result gs-toast rc rc-${tone}`} role="status">
+      <div className="rc-body">
+        <div className="rc-head">
+          <span className="rc-round">{fill(g.roundOf, { id })}</span>
+          {place && <span className="rc-place">{place}</span>}
+        </div>
+        {voided ? <div className="rc-count"><strong>–</strong><span>{g.voided}</span></div> : (
+          <div className="rc-count"><strong>{round.count}</strong><span>{round.count === 1 ? g.cardCrossedOne : g.cardCrossed}</span></div>
         )}
-      </span>
-      {cardFailed && <span>{g.winCardError}</span>}
+        {!voided && (
+          <div className="rc-bar">
+            {(['under', 'range', 'over'] as const).map((side) => (
+              <span key={side} className={`rc-seg rc-${side}${side === outcome ? ' win' : ''}${side === mineSide ? ' mine' : ''}`}>
+                <b>{g[side]}</b><small>{rule[side]}</small>
+              </span>
+            ))}
+          </div>
+        )}
+        {mine ? (
+          <div className="rc-mine">
+            {voided ? fill(g.refunded, { sol: formatSol(mine.amount) })
+              : payout > 0n ? <>{fill(g.youWon, { sol: formatSol(payout) })}{multiplier && <small>{multiplier}</small>}</>
+                : fill(g.youLost, { sol: formatSol(mine.amount) })}
+          </div>
+        ) : <div className="rc-quiet">{voided ? g.cardVoid : g.noBet}</div>}
+        <div className="rc-actions">
+          {!voided && outcome && (
+            <button type="button" className="rc-btn primary" onClick={() => void shareCard()} disabled={cardBusy}>
+              {cardBusy ? g.cardBusy : g.cardShare}
+            </button>
+          )}
+          <a className="rc-btn" href={`#/rounds/${id}`}>{g.proof}</a>
+          <button type="button" className="rc-btn" onClick={onReport}>{g.report}</button>
+        </div>
+        {cardFailed && <span className="rc-error">{g.cardError}</span>}
+      </div>
     </div>
   );
 }
@@ -240,28 +255,13 @@ export function LiveGame() {
   // Rounds created before the v3 upgrade decode without range fields: skip them.
   const v3 = (data?.rounds ?? []).filter((r) => Number.isFinite(r.data.rangeLo) && Number.isFinite(r.data.rangeHi) && typeof r.data.poolRange === 'bigint');
   const current = v3[0];
-  const round = current?.data;
-  const camera = useCamera((round?.camera ?? programAddress) as Address);
-  const stream = trafficStreams.find((s) => s.name === camera.data?.name);
-  const world = useWorldClips();
-  const clip = world.data?.find((c) => c.name === camera.data?.name);
-  const evidence = useEvidence(clip, Boolean(clip));
-  const spot: Spot | undefined = clip ? { id: clip.id, city: clip.city, country: clip.country, lat: clip.lat, lon: clip.lon, tz: clip.tz }
-    : stream ? { id: stream.id, city: stream.city, country: stream.country, ...placeOf(stream)! } : undefined;
-  const hidden = isNearby(spot?.country);
-  const bets = useRoundBets(current?.address);
-  const liveCount = useLiveCount(round?.id.toString());
-  const wallet = useConnectedWallet(walletClient);
-  const owner = wallet?.account.address && isAddress(wallet.account.address) ? wallet.account.address : undefined;
-  const existing = useExistingBet((current?.address ?? programAddress) as Address, owner);
-  const tx = useTransaction();
   // Between rounds, driven by the clock rather than by how fast the oracle settles:
   //   counted (Crossline bumper, at least 3 s and until the result is on-chain)
   //   -> result (9 s, stage covered, the next camera stays hidden)
   //   -> next (Crossline bumper with the new round's number and city, 2.6 s) -> map flies -> play.
   const prev = v3[1];
   const currentId = current?.data.id.toString();
-  const endedRound = round && now >= Number(round.windowEndAt) ? current
+  const endedRound = current && now >= Number(current.data.windowEndAt) ? current
     : prev && now - Number(prev.data.windowEndAt) < 45 ? prev : undefined;
   const endedId = endedRound?.data.id.toString();
   const endedSettled = Boolean(endedRound && endedRound.data.status !== RoundStatus.Open);
@@ -272,12 +272,33 @@ export function LiveGame() {
   const resultStart = endedRound && seenSettled && seenSettled.id === endedId
     ? Math.max(seenSettled.at, Number(endedRound.data.windowEndAt) + 3) : Infinity;
   const newerRound = Boolean(endedRound && current && endedId !== currentId);
-  const between: 'play' | 'counted' | 'result' | 'next' = !endedRound ? 'play'
+  // A round that never settles (the oracle restarted; it is voided later) does not hold up the next one.
+  const stuck = newerRound && !endedSettled && now - Number(endedRound!.data.windowEndAt) > 15;
+  const between: 'play' | 'counted' | 'result' | 'next' = !endedRound || stuck ? 'play'
     : now < resultStart ? 'counted'
     : now < resultStart + 9 || !newerRound ? 'result'
     : now < resultStart + 11.6 ? 'next' : 'play';
+  // The stage and the bet panel stay on the round that just ended until its result has been shown. The oracle
+  // opens the next round right after settling; it only appears after the result, with its own bumper.
+  const staged = (between === 'counted' || between === 'result') && endedRound ? endedRound : current;
+  const round = staged?.data;
+  const camera = useCamera((round?.camera ?? programAddress) as Address);
+  const stream = trafficStreams.find((s) => s.name === camera.data?.name);
+  const world = useWorldClips();
+  const clip = world.data?.find((c) => c.name === camera.data?.name);
+  const evidence = useEvidence(clip, Boolean(clip));
+  const spot: Spot | undefined = clip ? { id: clip.id, city: clip.city, country: clip.country, lat: clip.lat, lon: clip.lon, tz: clip.tz }
+    : stream ? { id: stream.id, city: stream.city, country: stream.country, ...placeOf(stream)! } : undefined;
+  const hidden = isNearby(spot?.country);
+  const bets = useRoundBets(staged?.address);
+  const liveCount = useLiveCount(round?.id.toString());
+  const wallet = useConnectedWallet(walletClient);
+  const owner = wallet?.account.address && isAddress(wallet.account.address) ? wallet.account.address : undefined;
+  const existing = useExistingBet((staged?.address ?? programAddress) as Address, owner);
+  const tx = useTransaction();
+  const [report, setReport] = useState<ReportContext>();
   const shownRound = between === 'result' ? endedRound : undefined;
-  // The latest round can already be on a different camera while the result is visible.
+  // The stage shows the ended round's camera while its result is up (kept general in case it differs).
   const resultCamera = useCamera(shownRound?.data.camera ?? round?.camera ?? programAddress);
   const resultUsesCurrentCamera = shownRound?.data.camera === round?.camera;
   const resultCameraName = resultUsesCurrentCamera ? camera.data?.name : resultCamera.data?.name;
@@ -378,7 +399,14 @@ export function LiveGame() {
         <div className="gs-intermission">
           <RoundToast key={endedId} round={shownRound.data} mine={myBet.data}
             cameraTitle={resultHidden ? undefined : resultClip?.title ?? resultStream?.title ?? resultCameraName}
-            city={resultHidden ? undefined : resultPlace?.city} />
+            city={resultHidden ? undefined : resultPlace?.city}
+            line={resultHidden ? undefined : resultStream?.zone.line ?? resultClip?.count?.line}
+            onReport={() => setReport({
+              roundId: shownRound.data.id.toString(), camera: resultClip?.title ?? resultStream?.title ?? resultCameraName,
+              count: shownRound.data.status === RoundStatus.Settled ? shownRound.data.count : undefined,
+              outcome: shownRound.data.winningSide.__option === 'Some' ? OUTCOME_OF[shownRound.data.winningSide.value] : undefined,
+              wallet: owner,
+            })} />
         </div>
       )}
       {between === 'next' && (
@@ -386,6 +414,11 @@ export function LiveGame() {
           subtitle={hidden ? t('live.hiddenTitle') : spot ? `${spot.city} · ${spot.country}` : undefined} />
       )}
     </GameScreen>
+    <button type="button" className="report-open" onClick={() => setReport({
+      roundId: round.id.toString(), camera: clip?.title ?? stream?.title ?? camera.data?.name,
+      count: round.status === RoundStatus.Settled ? round.count : undefined, wallet: owner,
+    })}>{g.reportShort}</button>
+    {report && <ReportDialog context={report} onClose={() => setReport(undefined)} />}
     <InlineError error={tx.error} fallback="wallet.transactionError" />
     </>
   );

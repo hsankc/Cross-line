@@ -16,7 +16,7 @@ export interface Clip {
   sha256?: string;
   width: number;
   height: number;
-  count: Pick<Evidence['params'], 'axis' | 'pos'>;
+  count: Pick<Evidence['params'], 'axis' | 'pos' | 'line'>;
   /** DEMO world clips: footage from just before the counted window, looped while betting is open. */
   preview?: string;
   /** Live-mode clips live on the public evidence branch instead of the app bundle. */
@@ -76,6 +76,8 @@ export const liveClip = (cam: LiveCamera, roundId: bigint): Clip => ({
 });
 
 const asset = (path: string) => `${import.meta.env.BASE_URL}${path}`;
+/** Still frame of a live camera (app/public/cams), shown until its stream plays. */
+export const cameraPoster = (id: string) => asset(`cams/${id}.jpg`);
 export const clipUrl = (clip: Clip) => clip.url ?? asset(`clips/${encodeURIComponent(clip.file)}`);
 export const previewUrl = (clip: Clip) => clip.preview ? asset(`clips/${encodeURIComponent(clip.preview)}`) : undefined;
 

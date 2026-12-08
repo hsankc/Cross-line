@@ -3,7 +3,7 @@ import { CameraStatus, type Camera } from '../../client/src/index';
 import { trafficStreams, type TrafficStream } from '../../client/src/live-video';
 import './pages.css';
 import { cameraCountry, locationLabel } from './geo';
-import { clipUrl, useCameraDirectory, type Clip } from './media';
+import { cameraPoster, clipUrl, useCameraDirectory, type Clip } from './media';
 import { formatSol } from './round';
 import { InlineError } from './Wallet';
 import type { MessageKey } from './i18n';
@@ -103,7 +103,7 @@ function LiveThumb({ stream }: { stream: TrafficStream }) {
     return () => { observer.disconnect(); window.clearTimeout(timer); hls?.destroy(); };
   }, [stream.hlsUrl]);
   return (
-    <div className={state === 'ready' ? 'camera-live ready' : 'camera-live'} ref={box}>
+    <div className={state === 'ready' ? 'camera-live ready' : 'camera-live'} ref={box} style={{ backgroundImage: `url(${cameraPoster(stream.id)})` }}>
       <video ref={video} muted playsInline aria-label={stream.title} />
       <canvas ref={snap} aria-hidden="true" />
       <span className="camera-pulse"><i /> {t('live.live')}</span>
