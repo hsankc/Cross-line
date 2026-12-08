@@ -24,11 +24,11 @@ Sunucu, açık veriyi ve Blink adresini `evidence` dalına yazacak. Bunun için 
 Yurtta 22. port kapalı olduğu için sunucuya Oracle'ın tarayıcıdaki **Cloud Shell**'inden bağlanacağız. Konsolda sağ üstteki `>_` simgesi Cloud Shell'i açar. Şunları yapıştır:
 
 ```
-ssh-keygen -t ed25519 -N "" -f ~/.ssh/crossline
+ssh-keygen -t rsa -b 4096 -N "" -f ~/.ssh/crossline
 cat ~/.ssh/crossline.pub
 ```
 
-Çıkan `ssh-ed25519 ...` satırını kopyala.
+Çıkan `ssh-rsa ...` satırını kopyala. (Cloud Shell FIPS modunda olduğu için ed25519 anahtarına izin vermiyor.)
 
 ## 4. Sunucuyu oluştur (5 dk, sen)
 
