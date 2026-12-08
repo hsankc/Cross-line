@@ -22,7 +22,10 @@ For this hackathon the program was rewritten from scratch, and four pieces were 
 - **Live odds.** Every side shows its implied probability and multiplier. The quote uses the same integer math as the program.
 - **Bet from a link.** A Cloudflare Worker serves the current round as a Solana Action, so a post on X or a Telegram message becomes a market card that a wallet can sign.
 - **Open data.** Every resolved market (range, count, winner, pools) is published as JSON. The 1,087 rounds played at Dev3pack were read back from devnet into the same format. A stats page shows calibration and what the data taught us. Under won 45% of rounds, because 30-second counts are small, and the bot-driven crowd did not price that in.
-- **Agents with budgets.** An owner locks SOL in an `Allowance` with a per-bet cap and an expiry, from the web app or the CLI. An agent key bets from it, the position and the winnings stay with the owner, and the owner can revoke at any time. An example agent trades with a value model built on the open data. In a no-look-ahead replay on the archive it beat a flat one-third forecast (Brier 0.572 vs 0.667) and returned +77% of the amount staked over 447 bets. This is in-sample and the counterparties were random demo bots.
+- **Agents with budgets.** An owner locks SOL in an `Allowance` with a per-bet cap and an expiry, from the web app or the CLI. An agent key bets from it, the position and the winnings stay with the owner, and the owner can revoke at any time. An example agent trades with a value model built on the open data. In a no-look-ahead replay on the archive it beat a flat one-third forecast (Brier 0.572 vs 0.667) and returned +77% of the amount staked over 447 bets. This is in-sample and the counterparties were random demo bots. The `/agents` page shows the example agent running now, read from its allowance on-chain, and its bets are tagged in the live feed.
+- **Easy to try.** A wallet with no devnet SOL gets 0.2 test SOL from a faucet button. A winning bet can be shared as an image. The site installs on a phone's home screen. The home page counts the outside wallets that have bet, with our own bots, agent and faucet left out.
+
+Who it is for: players who want a market they can watch resolve in a minute, priced by other players rather than a house; camera owners, who earn 20% of the fee of every round their camera runs; builders, who get every market as public JSON and every bet as a program call they can put in a post or a bot.
 
 ## What was built during this hackathon
 
@@ -34,9 +37,15 @@ Crossline was first built at Dev3pack (27–29 November 2026), in github.com/hsa
 - market history publishing and the stats page;
 - allowances, the `/agents` page, the agent, its model and the backtest;
 - the Dev3pack archive import and the findings on `/stats`;
-- moving the oracle to batch payouts and round closing.
+- moving the oracle to batch payouts and round closing;
+- the faucet, the win card, the phone install, the real player count;
+- a new home page that opens on the live round, and a shorter menu.
 
 The vision pipeline, the cameras and most of the web app come from Dev3pack.
+
+## Status
+
+The program, Blink, agent, open data and faucet run on devnet around the clock. Rounds currently use the replay show (recorded clips counted offline, labelled DEMO). The 18 live cameras with YOLOX counting from the first version need more bandwidth than the operator's connection; they return when the oracle runs on a server.
 
 ## Solana usage
 
