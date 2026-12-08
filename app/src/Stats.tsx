@@ -3,15 +3,14 @@ import { Link, useSearchParams } from 'react-router-dom';
 import useSWR from 'swr';
 import { preview } from './config';
 import type { MessageKey } from './i18n';
-import { EVIDENCE_BASE } from './media';
 import { mockMarketHistory } from './mock';
+import { fetchHistory, historyUrl, usePlayers } from './players';
 import { usePrefs, useT } from './prefs';
 import {
-  MARKET_SIDES, calibrationBins, latestRounds, parseMarketHistory, poolTotal,
+  MARKET_SIDES, calibrationBins, latestRounds, poolTotal,
   summarizeCameras, summarizeHistory, winningProbability, type MarketHistory, type MarketSide,
 } from './statsData';
 
-const historyUrl = `${EVIDENCE_BASE}market/history.json`;
 /** Rounds of the first version (previous program), read back from devnet by oracle/src/import-dev3pack.ts. */
 const archiveUrl = `${import.meta.env.BASE_URL}data/archive-rounds.json`;
 type Source = 'live' | 'archive';
@@ -21,12 +20,19 @@ const ticks = [0, 0.25, 0.5, 0.75, 1];
 const x = (value: number) => 78 + value * 342;
 const y = (value: number) => 192 - value * 168;
 
-async function fetchHistory(url: string): Promise<MarketHistory | null> {
-  // raw.githubusercontent.com caches for minutes; a per-minute query keeps the live history fresh.
-  const response = await fetch(url.startsWith('http') ? `${url}?t=${Math.floor(Date.now() / 60000)}` : url, { cache: 'no-store' });
-  if (response.status === 404) return null;
-  if (!response.ok) throw new Error(`Market history HTTP ${response.status}`);
-  return parseMarketHistory(await response.json());
+/** Outside wallets that bet on this program; hidden until there is at least one. */
+function Players() {
+  const t = useT();
+  const { lang } = usePrefs();
+  const players = usePlayers();
+  if (!players?.wallets || players.since === null) return null;
+  const since = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }).format(players.since * 1000);
+  return (
+    <p className="panel stats-players">
+      <strong>{t('players.count', { wallets: players.wallets, bets: players.bets })}</strong>
+      <span className="muted small">{t('players.note', { since })}</span>
+    </p>
+  );
 }
 
 function Calibration({ bins, percent }: {
@@ -208,8 +214,9 @@ export function Stats() {
   const live = useSWR(mock ? null : historyUrl, fetchHistory);
   const archive = useSWR(mock ? null : archiveUrl, fetchHistory);
   const [picked, setPicked] = useState<Source>();
-  // Until the new program has a few rounds, open on the archive.
-  const source: Source = picked ?? ((live.data?.rounds.length ?? 0) >= 20 || mock ? 'live' : 'archive');
+  // Open on the archive (live cameras) until this program has enough rounds from live cameras too.
+  const liveCameraRounds = live.data?.rounds.filter(round => !round.replay).length ?? 0;
+  const source: Source = picked ?? (liveCameraRounds >= 20 || mock ? 'live' : 'archive');
   const { data, error, isLoading } = source === 'live' ? live : archive;
   const history = mock && source === 'live' ? demoHistory : data;
   const url = source === 'live' ? historyUrl : archiveUrl;
@@ -224,6 +231,7 @@ export function Stats() {
         </div>
         <a className="text-link stats-download" href={url} target="_blank" rel="noreferrer">{t('market.download')}</a>
       </header>
+      {!mock && <Players />}
       <div className="stats-source" role="group" aria-label={t('market.source')}>
         {(['live', 'archive'] as const).map(option => (
           <button key={option} type="button" aria-pressed={source === option} className={source === option ? 'on' : ''}
@@ -234,6 +242,7 @@ export function Stats() {
       </div>
       {source === 'archive' && <p className="muted small stats-preview">{t('market.archiveNote')}</p>}
       {mock && source === 'live' && <p className="muted small stats-preview">{t('market.preview')}</p>}
+      {source === 'live' && history?.rounds.some(round => round.replay) && <p className="muted small stats-preview">{t('market.replayNote')}</p>}
       {source === 'archive' && history?.rounds.length ? <Findings rounds={history.rounds} /> : null}
       {history?.rounds.length ? <MarketReport rounds={history.rounds} archive={source === 'archive'} /> : (
         <p className="panel empty muted" role={error ? 'alert' : 'status'}>

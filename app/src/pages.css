@@ -65,6 +65,7 @@
 .stats-demo { color: var(--accent-text); font-size: .75rem; font-weight: 750; letter-spacing: .04em; }
 .stats-download { flex: none; }
 .stats-preview { margin-bottom: 12px; }
+.stats-players { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 12px; padding: 12px 16px; }
 .stats-source { display: inline-flex; gap: 4px; padding: 4px; margin: 4px 0 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
 .stats-source button { padding: 6px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: .875rem; cursor: pointer; }
 .stats-source button.on { background: var(--accent); color: var(--accent-ink, #111); font-weight: 600; }

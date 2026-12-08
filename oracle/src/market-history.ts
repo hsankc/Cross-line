@@ -24,6 +24,8 @@ export interface MarketRecord {
   closedAt: number;
   /** Set for replay-show rounds: a recorded clip, counted before the round opened. The market itself is real. */
   replay?: true;
+  /** Wallets that bet on the round (public on-chain data), read before payout closes the bets. */
+  owners?: string[];
 }
 
 export interface MarketHistory {
@@ -34,7 +36,7 @@ export interface MarketHistory {
 
 const sideName = (side: Side) => (side === Side.Under ? 'under' : side === Side.Range ? 'range' : 'over');
 
-export function recordOf(round: Round, cam: string): MarketRecord {
+export function recordOf(round: Round, cam: string, owners?: string[]): MarketRecord {
   const settled = round.status === RoundStatus.Settled && round.winningSide.__option === 'Some';
   return {
     id: Number(round.id),
@@ -46,6 +48,7 @@ export function recordOf(round: Round, cam: string): MarketRecord {
     pools: [Number(round.poolUnder), Number(round.poolRange), Number(round.poolOver)],
     bettors: round.bettors,
     closedAt: Number(round.betsCloseAt),
+    ...(owners ? { owners } : {}),
   };
 }
 

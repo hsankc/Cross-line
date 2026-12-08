@@ -11,6 +11,10 @@ export interface MarketRound {
   pools: [number, number, number];
   bettors: number;
   closedAt: number;
+  /** Wallets that bet on the round; recorded from 8 Dec 2026 on. */
+  owners?: string[];
+  /** Played from a recorded clip by the replay show, not a live camera. */
+  replay?: true;
 }
 
 export interface MarketHistory {
@@ -27,7 +31,8 @@ function isMarketRound(value: unknown): value is MarketRound {
     && (round.count === null || Number.isFinite(round.count))
     && (round.win === null || MARKET_SIDES.some(side => side === round.win))
     && Array.isArray(round.pools) && round.pools.length === 3
-    && round.pools.every(pool => Number.isFinite(pool) && pool >= 0);
+    && round.pools.every(pool => Number.isFinite(pool) && pool >= 0)
+    && (round.owners === undefined || (Array.isArray(round.owners) && round.owners.every(o => typeof o === 'string')));
 }
 
 export function parseMarketHistory(value: unknown): MarketHistory {

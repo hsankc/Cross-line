@@ -19,7 +19,7 @@ import {
 import type { Address } from '@solana/kit';
 import { streamCommitment, trafficStreams, type StreamZone, type TrafficStream } from '../../client/src/live-video.ts';
 import { connect, nowSecs, numArg, retry, sleep } from './chain.ts';
-import { closeOldRounds, finishAgain, finishRound } from './finish.ts';
+import { betsOf, closeOldRounds, finishAgain, finishRound } from './finish.ts';
 import { isDarkAt, meanLuminance, NIGHT_LUMA, NightDetector } from './detect-night.ts';
 import { createYoloxDetector, yoloxDetectorName } from './detect-yolox.ts';
 import type { Frame } from './frames.ts';
@@ -390,7 +390,8 @@ async function runShow(streams: TrafficStream[]) {
   async function historyFile(address: Address, cam: string) {
     const state = await retry(() => fetchMaybeRound(client.rpc, address, { commitment: 'confirmed' }));
     if (!state.exists) return [];
-    const history = addRecord(parseHistory(await readEvidenceFile(HISTORY_PATH).catch(() => undefined)), recordOf(state.data, cam), nowSecs());
+    const owners = (await betsOf(client, address).catch(() => [])).map(b => b.owner);
+    const history = addRecord(parseHistory(await readEvidenceFile(HISTORY_PATH).catch(() => undefined)), recordOf(state.data, cam, owners), nowSecs());
     return [{ path: HISTORY_PATH, data: JSON.stringify(history) }];
   }
 

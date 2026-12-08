@@ -10,6 +10,7 @@ import { LivePlayer } from './LivePlayer';
 import { isNearby, locationLabel } from './geo';
 import { IntroMark, LogoMark } from './Logo';
 import { clipUrl, useCameraDirectory, useClipCatalog } from './media';
+import { usePlayers } from './players';
 import { useT } from './prefs';
 import type { MessageKey } from './i18n';
 import { formatSol, phaseOf, useClock } from './round';
@@ -128,6 +129,7 @@ export function Landing() {
   const steps = [1, 2, 3, 4] as const;
   const ways = [[1, '/live'], [2, '/blink'], [3, '/stats'], [4, '/agents']] as const;
   const why = [1, 2, 3, 4] as const;
+  const players = usePlayers();
   return (
     <div className="landing" ref={revealRoot}>
       <section className="hero">
@@ -145,6 +147,11 @@ export function Landing() {
             <div><dt>{t('landing.stat.round')}</dt><dd>{t('landing.stat.roundValue')}</dd></div>
             <div><dt>{t('landing.stat.fee')}</dt><dd>2%</dd></div>
           </dl>
+          {players?.wallets ? (
+            <Link className="hero-players" to="/stats">
+              <i aria-hidden="true" />{t('players.count', { wallets: players.wallets, bets: players.bets })}
+            </Link>
+          ) : null}
         </div>
         <div className="hero-visual">
           <LiveCard />

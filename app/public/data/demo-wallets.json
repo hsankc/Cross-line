@@ -1,0 +1,41 @@
+{
+  "about": "Wallets run by the Crossline team on devnet. The player count on the site leaves their bets out.",
+  "wallets": [
+    {
+      "address": "DfAG69mympW7cyTQ5eCextKvnkfD1L9GBpb6VA6C122c",
+      "label": "demo bot 1"
+    },
+    {
+      "address": "2Z16Rd5ufPtNFvUkWk1zXubQLxoWPuJib4u1NzEWr9mH",
+      "label": "demo bot 2"
+    },
+    {
+      "address": "5kuaLzx51sAzX9Yh4GL9zt6NFKnH2MvLzSxiRJYYRC5S",
+      "label": "demo bot 3"
+    },
+    {
+      "address": "2Y8oVcoB5Bonkh1XMr8e8KSZkEAgqxhCJgV9k5jwfuLC",
+      "label": "example agent key"
+    },
+    {
+      "address": "8NUSHqAzgzxDY7gJf6N6pxtdvxLAZn7BE3HLGwTJ16qy",
+      "label": "example agent owner (the agent's bets belong to it)"
+    },
+    {
+      "address": "4xbLvA4TfrXAzmDzXJB87fwdUU1VmYdoonFyNT8apNe3",
+      "label": "test wallet"
+    },
+    {
+      "address": "3nGWzqxBCax7NuCUX3rxT18xBVCtyUTCY2T1hgDgezBT",
+      "label": "faucet"
+    },
+    {
+      "address": "Bm4pwdVUe9Kzv5mDF3wQ28z4cDbA93vVCAuc7PAkHkyB",
+      "label": "faucet test wallet"
+    },
+    {
+      "address": "BuiNfCgpr2LH4qhxGomdaEW5FYpPFUJhYdstkeWUfbb1",
+      "label": "oracle and operator"
+    }
+  ]
+}

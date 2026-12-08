@@ -37,3 +37,10 @@ Each task appends at most 15 lines: task id, files, how to run, open problems.
 - Use `npm -w app run dev`. On a winning round toast, choose Win card or Kazanç kartı. Native sharing includes the PNG and proof link. The fallback downloads the PNG and opens an X draft with the same proof link.
 - `npx tsc --noEmit -p app` and `npm -w app run build` passed using the Windows `.cmd` launchers. Vite warned about chunks over 500 kB.
 - PNG rendering, native share and dismissal, download, and X intent behavior were not verified in a browser.
+
+## U5 — Install on the phone
+
+- Updated `app/index.html` and added `app/public/manifest.webmanifest`, four PNGs in `app/public/icons/`, and `scripts/gen-icons.mjs`.
+- Regenerate with `node scripts/gen-icons.mjs`. `npm -w app run build` passed using `npm.cmd`. Vite reported chunks over 500 kB.
+- Verified the built manifest, `/Cross-line/` links, launch route, PNG dimensions, and maskable safe zone from the build files.
+- Android and iOS installation and standalone launch were not tested.

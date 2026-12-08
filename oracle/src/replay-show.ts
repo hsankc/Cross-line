@@ -9,7 +9,7 @@ import {
   getSettleRoundInstruction, getVoidRoundInstructionAsync, hexToBytes, recount, RoundStatus, sha256Hex, type Evidence,
 } from '@traffic-bet/client';
 import { connect, nowSecs, numArg, PUBLIC_DIR, retry, ROOT, signerAt, sleep } from './chain.ts';
-import { finishAgain, finishRound } from './finish.ts';
+import { betsOf, finishAgain, finishRound } from './finish.ts';
 import { addRecord, HISTORY_PATH, parseHistory, recordOf } from './market-history.ts';
 import { publishFiles, readEvidenceFile, syncEvidence } from './publish.ts';
 import { loadLegacyClips, loadWorldClips, type ReplayClip } from './replay-catalog.ts';
@@ -18,6 +18,7 @@ import { suggestRange } from './stats.ts';
 
 const BET_SECS = numArg('bet-secs', 45);
 const RANGE_WIDTH = numArg('range-width', 1);
+const LINE_SHIFT = numArg('line-shift', 3);
 const MAX_ROUNDS = numArg('rounds', 0); // 0 = run until stopped
 const PORT = numArg('port', 8787);
 const SETTLE_GRACE = 600;
@@ -31,6 +32,7 @@ type VerifiedClip = Awaited<ReturnType<typeof verifyClip>>;
 for (const [flag, value, min, max] of [
   ['bet-secs', BET_SECS, 1, Number.MAX_SAFE_INTEGER],
   ['range-width', RANGE_WIDTH, 0, MAX_COUNT],
+  ['line-shift', LINE_SHIFT, 0, 1000],
   ['rounds', MAX_ROUNDS, 0, Number.MAX_SAFE_INTEGER],
   ['port', PORT, 1, 65535],
 ] as const) {
@@ -88,9 +90,16 @@ async function dryRun(candidates: Candidate[]) {
   }
 }
 
+/**
+ * The line is the median of recent counts, moved by a random step of up to LINE_SHIFT. The replay show reuses a
+ * few recorded clips with fixed counts, so a fixed line would let the clip decide the side (Under never won).
+ * The step does not depend on the clip, so the oracle never sets the line from the answer.
+ */
 function replayRange(counts: number[]): [number, number] {
   const [lo, hi] = suggestRange(counts, RANGE_WIDTH, 5);
-  return [lo, Math.min(hi, MAX_COUNT)];
+  const shift = randomInt(2 * LINE_SHIFT + 1) - LINE_SHIFT;
+  const shiftedLo = Math.max(1, lo + shift);
+  return [shiftedLo, Math.min(Math.max(shiftedLo, hi + shift), MAX_COUNT)];
 }
 
 async function waitUntil(seconds: number) {
@@ -179,12 +188,12 @@ async function runShow(candidates: Candidate[]) {
   // replay. One update at a time, so two rounds never overwrite each other's record.
   let synced: Promise<void> | undefined;
   let historyChain: Promise<void> = Promise.resolve();
-  function publishHistory(round: Address, cam: string) {
+  function publishHistory(round: Address, cam: string, owners?: string[]) {
     historyChain = historyChain.then(async () => {
       await (synced ??= syncEvidence());
       const state = await retry(() => fetchMaybeRound(client.rpc, round, confirmed));
       if (!state.exists) return;
-      const record = { ...recordOf(state.data, cam), replay: true as const };
+      const record = { ...recordOf(state.data, cam, owners), replay: true as const };
       const history = addRecord(parseHistory(await readEvidenceFile(HISTORY_PATH).catch(() => undefined)), record, nowSecs());
       await publishFiles([{ path: HISTORY_PATH, data: JSON.stringify(history) }], { message: `replay round ${state.data.id} (DEMO)` });
     }).catch(error => console.error(`history: ${(error as Error).message.slice(0, 120)}`));
@@ -238,6 +247,10 @@ async function runShow(candidates: Candidate[]) {
           const lastHash = bytesToHex(state.data.clipHash);
           lastClip = pool.find(({ clip }) => clip.sha256 === lastHash)?.clip.id;
         }
+        // After a restart, pay out and close the rounds an earlier run left behind (missing ones are skipped).
+        if (played === 0) {
+          for (let id = roundCount - 1n; id >= 0n && id >= roundCount - 12n; id--) feeQueue.add(await findRoundPda(id));
+        }
       }
       const { candidate: { clip, camera }, material } = await pickClip(pool, lastClip);
       const [lo, hi] = replayRange(counts);
@@ -268,7 +281,8 @@ async function runShow(candidates: Candidate[]) {
         feeQueue.add(round);
       }
       console.log(`round ${id}: ${outcome}${settled ? ` (${clip.expected} vehicles, evidence ${material.evidenceSha.slice(0, 12)})` : ''}`);
-      publishHistory(round, clip.name);
+      // Read the bettors now: payout closes the bet accounts after the challenge window.
+      publishHistory(round, clip.name, (await betsOf(client, round).catch(() => [])).map(b => b.owner));
       await collectDue().catch(error => console.error(`fees: ${(error as Error).message}`));
     }
     for (let attempt = 0; attempt < 12 && feeQueue.size; attempt++) {
