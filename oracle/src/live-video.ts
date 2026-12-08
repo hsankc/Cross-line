@@ -367,7 +367,9 @@ async function runShow(streams: TrafficStream[]) {
 
   const pick = () => {
     const usable = streams.filter(s => s.id !== lastCamera && (cooldown.get(s.id) ?? 0) < nowSecs());
-    const pool = usable.length ? usable : streams.filter(s => s.id !== lastCamera);
+    // Daylight first: YOLOX counts best by day, while in the dark close vehicles can merge into one blob.
+    const daylight = usable.filter(s => !isDarkAt(s.lat, s.lon));
+    const pool = daylight.length ? daylight : usable.length ? usable : streams.filter(s => s.id !== lastCamera);
     const r = new Uint32Array(1);
     crypto.getRandomValues(r);
     return (pool.length ? pool : streams)[r[0] % (pool.length || streams.length)];
