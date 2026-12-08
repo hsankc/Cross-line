@@ -327,7 +327,7 @@ The demo uses `fee_bps` 200 (2%). 20% of the fee goes to the camera's host and 8
 
 The worker refuses to build a bet for the camera's host or for a side opposite to the wallet's existing position, because the program would reject both. The RPC key stays in a worker secret.
 
-**Hosting today.** The worker is written for Cloudflare Workers (`npm -w blink run deploy`). For now it runs on the founder's PC: [`oracle/src/blink-host.ts`](oracle/src/blink-host.ts) starts `wrangler dev` and a Cloudflare quick tunnel to that one port, restarts the worker if it stops, checks that the public address answers and writes it to `live/blink.json` on the `evidence` branch. The app reads that file, so the share button and the stable link [`/#/blink`](https://hsankc.github.io/Cross-line/#/blink) follow the tunnel when its address changes.
+**Hosting today.** The worker is written for Cloudflare Workers (`npm -w blink run deploy`). For now it runs on the founder's PC: [`oracle/src/blink-host.ts`](oracle/src/blink-host.ts) starts `wrangler dev` and a public tunnel to that one port (a Cloudflare quick tunnel, or `--tunnel ssh` through localhost.run), restarts the worker or the tunnel when either stops answering, checks that the public address answers and writes it to `live/blink.json` on the `evidence` branch. The app reads that file, so the share button and the stable link [`/#/blink`](https://hsankc.github.io/Cross-line/#/blink) follow the tunnel when its address changes.
 
 ## Agents with on-chain budgets
 
@@ -383,7 +383,8 @@ The `/stats` page reads it and shows:
 4. **Track and count.** The shared tracker in [`client/src/counting.ts`](client/src/counting.ts) follows each vehicle from frame to frame (nearest-centre matching with deterministic tie-breaking; an IoU and velocity variant is implemented and tested) and counts it once when its anchor crosses the camera's counting segment. Every live camera has its own line `[x1, y1, x2, y2]`, drawn by hand across its lanes; replay clips use the line that the most vehicles cross.
 5. **Evidence.** Every box of the 30-second window, the line, the detector and the crossings go into one JSON file. Its SHA-256 is written on-chain with the count, and the file is published on the `evidence` branch.
 6. **Recount.** The proof page downloads the file, re-hashes it, and runs the same `counting.ts` on the boxes in your browser. It also plays the boxes over the video, so you can see whether they follow real vehicles.
-7. **Live counter.** While the window runs, the oracle streams count updates to the site over Server-Sent Events. The number on screen is display only; settlement uses the on-chain count.
+7. **Turned cameras.** The Louisiana cameras are pan-tilt-zoom, and operators turn and zoom them during the day; a line laid for one view would then miss the lanes. Each of them has a reference view in [`collab/views.json`](collab/views.json), a 48×32 thumbnail saved when its line was checked by eye. Before a round opens, [`view-check.ts`](oracle/src/view-check.ts) compares the edge map of the camera's current picture with it (same view: correlation 0.76–1.00, another view: 0.35 at most). Below 0.5 the camera is skipped for 15 minutes and another one is picked. `npx tsx oracle/src/save-views.ts check` shows the match of every camera.
+8. **Live counter.** While the window runs, the oracle streams count updates to the site over Server-Sent Events. The number on screen is display only; settlement uses the on-chain count.
 
 **Speed.** On a laptop CPU (AMD Ryzen 7 5700U) YOLOX-tiny takes about 73 ms a frame on average and YOLOX-S about 206 ms, so tiny keeps up with 8 frames a second ([`eval/report-ct2.md`](eval/report-ct2.md), `npm -w oracle run eval:count`). Replay clips are prepared offline by [`replay-prep.ts`](oracle/src/replay-prep.ts), which also picks the counting line that the most vehicles cross.
 
@@ -461,7 +462,7 @@ The fee is 2% of the pool and is taken only when a round has both winners and lo
 | Vision | **YOLOX-tiny / nano / S**, **ONNX Runtime** | [`detect-yolox.ts`](oracle/src/detect-yolox.ts) | Vehicle detection, 8 frames a second on a CPU |
 | Night vision | Background subtraction (own code) | [`detect-night.ts`](oracle/src/detect-night.ts) | Vehicles in dark frames |
 | Counting | Own deterministic tracker | [`client/src/counting.ts`](client/src/counting.ts) | Line-crossing count, identical in the oracle and the browser |
-| Live count | Server-Sent Events, Cloudflare quick tunnel | [`show-feed.ts`](oracle/src/show-feed.ts) | The counter on screen as it happens |
+| Live count | Server-Sent Events, Cloudflare quick tunnel or SSH tunnel (localhost.run) | [`show-feed.ts`](oracle/src/show-feed.ts) | The counter on screen as it happens |
 | Blink and API | **Cloudflare Workers** (Wrangler), Solana Actions | [`blink/`](blink) | Bet from a link, `/api/markets`, daily faucet |
 | Agent | TypeScript, quarter-Kelly value model | [`agent/`](agent) | Budgeted bets, backtest |
 | Web app | **React 19**, **Vite 8**, React Router, SWR, **hls.js** | [`app/`](app) | Every page; video playback |
@@ -581,6 +582,8 @@ To deploy the Blink to Cloudflare: `npx wrangler login`, `npx wrangler secret pu
 <summary><b>Live count feed and tunnel</b></summary>
 
 The oracle serves a read-only Server-Sent-Events feed on `127.0.0.1:8787`: `/events` for the live count, `/state` for the latest round and count. To let browsers reach it, `--tunnel cloudflared` (or `ssh`) starts one outbound tunnel to that single port and writes its public address to `live/endpoint.json` on the `evidence` branch. The tunnel exposes only that port: no other port, keys or files. If the feed is unavailable, the site hides the live number and shows the result from the chain.
+
+On networks that allow only one tunnel per address (localhost.run gives one address per IP), `TUNNEL=ssh BLINK_PROXY=1 bash scripts/show.sh live` passes every request other than `/events` and `/state` on to the local Blink worker, so one tunnel serves both; run `blink-host.ts --tunnel none` beside it.
 
 </details>
 

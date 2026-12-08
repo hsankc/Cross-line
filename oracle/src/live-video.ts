@@ -29,6 +29,7 @@ import { loadLeaderboard, recordRound } from './leaderboard.ts';
 import { addResult, parseStats, statsPath, suggestRange as medianRange } from './stats.ts';
 import { addRecord, HISTORY_PATH, parseHistory, recordOf } from './market-history.ts';
 import { createShowFeed } from './show-feed.ts';
+import { decodeView, loadViews, thumbnail, VIEW_MIN, viewSimilarity } from './view-check.ts';
 
 const BET_SECS = numArg('bet-secs', 45);
 const COUNT_SECS = numArg('count-secs', 30);
@@ -168,6 +169,8 @@ type Detector = Awaited<ReturnType<typeof createYoloxDetector>>;
 class Capture {
   readonly frames: EvidenceFrame[] = [];
   size: Evidence['frameSize'] | undefined;
+  /** Thumbnail of the first frame, for the turned-camera check (view-check.ts). */
+  view: Uint8Array | undefined;
   ready = false;
   done = false;
   interrupted = false;
@@ -243,6 +246,7 @@ class Capture {
         for await (const frame of videoFrames(input, !this.file, COUNT_SECS)) {
           if (this.stopped) break;
           attempts = 0;
+          this.view ??= thumbnail(frame);
           this.ready = true;
           const window = this.window;
           // Before the window only watch: keep the night background current, cheaply.
@@ -358,6 +362,7 @@ async function runShow(streams: TrafficStream[]) {
   let lastId = -1n;
   let lastCamera: string | undefined;
   const cooldown = new Map<string, number>();
+  const views = loadViews();
   const feeQueue: { id: bigint; round: Address }[] = [];
 
   const pick = () => {
@@ -496,6 +501,19 @@ async function runShow(streams: TrafficStream[]) {
         log(`[${capture.stream.id}] stream not ready, trying another camera`);
         played--;
         continue;
+      }
+      // A pan-tilt-zoom camera that an operator turned: its line no longer crosses the lanes, so skip it for now.
+      // Only in daylight: the reference views are daytime pictures.
+      const reference = views[capture.stream.id];
+      if (reference && capture.view && !isDarkAt(capture.stream.lat, capture.stream.lon)) {
+        const similarity = viewSimilarity(decodeView(reference), capture.view);
+        if (similarity < VIEW_MIN) {
+          cooldown.set(capture.stream.id, nowSecs() + 900);
+          capture.stop();
+          log(`[${capture.stream.id}] camera turned (view match ${similarity.toFixed(2)}), skipping it for 15 min`);
+          played--;
+          continue;
+        }
       }
       const stream = capture.stream;
       lastCamera = stream.id;
